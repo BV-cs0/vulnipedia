@@ -10,7 +10,7 @@ Aplicación de escritorio para Linux (también funciona en Windows). Escribes un
 
 Además, guarda tus **hallazgos** de CTF, auditorías o bug bounty y los exporta a Markdown para tus writeups o informes.
 
-![Vulnipedia buscando Drupal 8.5.0](docs/captura.png)
+![Vulnipedia: escaneo con nmap, riesgo por puerto y CVE por gravedad](docs/captura.png)
 
 ## Ejemplo
 
