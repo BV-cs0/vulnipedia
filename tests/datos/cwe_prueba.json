@@ -1,0 +1,38 @@
+[
+  {
+    "id": "CWE-89",
+    "nombre": "Inyección SQL",
+    "nombre_en": "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+    "resumen": "La aplicación mete datos del usuario en una consulta SQL sin separarlos del código.",
+    "que_es": "Texto de prueba.",
+    "como_reconocerlo": ["Una comilla rompe la página"],
+    "ejemplo": "' OR 1=1 --",
+    "como_arreglarlo": ["Consultas parametrizadas"],
+    "owasp": "A03:2021 – Inyección",
+    "relacionados": ["CWE-20"]
+  },
+  {
+    "id": "CWE-79",
+    "nombre": "Cross-site scripting (XSS)",
+    "nombre_en": "Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')",
+    "resumen": "La página muestra datos del usuario sin escaparlos.",
+    "que_es": "Texto de prueba.",
+    "como_reconocerlo": [],
+    "ejemplo": "<script>alert(1)</script>",
+    "como_arreglarlo": [],
+    "owasp": "A03:2021 – Inyección",
+    "relacionados": []
+  },
+  {
+    "id": "CWE-20",
+    "nombre": "Validación de entrada incorrecta",
+    "nombre_en": "Improper Input Validation",
+    "resumen": "No se comprueba bien lo que llega.",
+    "que_es": "Texto de prueba.",
+    "como_reconocerlo": [],
+    "ejemplo": "",
+    "como_arreglarlo": [],
+    "owasp": "",
+    "relacionados": ["CWE-89"]
+  }
+]

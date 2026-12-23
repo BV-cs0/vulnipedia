@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.95 scan initiated Wed Dec 23 18:00:00 2026 as: nmap -sV -T4 &#45;&#45;top-ports 1000 -oX salida.xml 10.10.11.42 10.10.11.50 -->
+<nmaprun scanner="nmap" args="nmap -sV -T4 --top-ports 1000 -oX salida.xml 10.10.11.42 10.10.11.50" start="1798048800" startstr="Wed Dec 23 18:00:00 2026" version="7.95" xmloutputversion="1.05">
+<scaninfo type="connect" protocol="tcp" numservices="1000" services="1,3-4,6-7,9,13"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<host starttime="1798048801" endtime="1798048830"><status state="up" reason="conn-refused" reason_ttl="0"/>
+<address addr="10.10.11.42" addrtype="ipv4"/>
+<hostnames>
+<hostname name="drupal.htb" type="user"/>
+</hostnames>
+<ports><extraports state="closed" count="996">
+<extrareasons reason="conn-refused" count="996" proto="tcp" ports="1,3-4,6-7,9,13"/>
+</extraports>
+<port protocol="tcp" portid="22"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="ssh" product="OpenSSH" version="7.2p2 Ubuntu 4ubuntu2.10" extrainfo="Ubuntu Linux; protocol 2.0" ostype="Linux" method="probed" conf="10"><cpe>cpe:/a:openbsd:openssh:7.2p2</cpe><cpe>cpe:/o:linux:linux_kernel</cpe></service></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="http" product="Apache httpd" version="2.4.49" extrainfo="(Unix)" method="probed" conf="10"><cpe>cpe:/a:apache:http_server:2.4.49</cpe></service></port>
+<port protocol="tcp" portid="3306"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="mysql" product="MySQL" method="probed" conf="10"><cpe>cpe:/a:mysql:mysql</cpe></service></port>
+<port protocol="tcp" portid="8080"><state state="filtered" reason="no-response" reason_ttl="0"/><service name="http-proxy" method="table" conf="3"/></port>
+</ports>
+<times srtt="512" rttvar="300" to="100000"/>
+</host>
+<host starttime="1798048801" endtime="1798048840"><status state="up" reason="conn-refused" reason_ttl="0"/>
+<address addr="10.10.11.50" addrtype="ipv4"/>
+<hostnames>
+</hostnames>
+<ports><extraports state="closed" count="998">
+<extrareasons reason="conn-refused" count="998" proto="tcp" ports="1,3-4"/>
+</extraports>
+<port protocol="tcp" portid="21"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="ftp" product="vsftpd" version="2.3.4" ostype="Unix" method="probed" conf="10"><cpe>cpe:/a:vsftpd:vsftpd:2.3.4</cpe></service><script id="ftp-anon" output="Anonymous FTP login allowed (FTP code 230)"/></port>
+<port protocol="tcp" portid="9999"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="abyss" method="table" conf="3"/></port>
+</ports>
+<times srtt="700" rttvar="400" to="100000"/>
+</host>
+<host><status state="down" reason="no-response" reason_ttl="0"/>
+<address addr="10.10.11.99" addrtype="ipv4"/>
+</host>
+<runstats><finished time="1798048840" timestr="Wed Dec 23 18:00:40 2026" summary="Nmap done at Wed Dec 23 18:00:40 2026; 3 IP addresses (2 hosts up) scanned in 40.12 seconds" elapsed="40.12" exit="success"/><hosts up="2" down="1" total="3"/>
+</runstats>
+</nmaprun>

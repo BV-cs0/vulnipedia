@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vulnipedia"
+version = "0.1.0"
+description = "Busca los CVE que afectan a un producto y versión, marca los explotados (CISA KEV) y explica cada tipo de fallo (CWE) en español"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Bryan Valenzuela" }]
+keywords = ["cve", "cwe", "nvd", "kev", "vulnerabilidades", "pentesting", "bug-bounty", "ctf"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Topic :: Security",
+    "Environment :: X11 Applications",
+    "Intended Audience :: Information Technology",
+    "Natural Language :: Spanish",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/BV-cs0/vulnipedia"
+Source = "https://github.com/BV-cs0/vulnipedia"
+Issues = "https://github.com/BV-cs0/vulnipedia/issues"
+
+[project.scripts]
+vulnipedia = "vulnipedia.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["vulnipedia*"]
+
+[tool.setuptools.package-data]
+vulnipedia = ["datos/*.json"]

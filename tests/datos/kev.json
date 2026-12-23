@@ -1,0 +1,70 @@
+{
+ "title": "CISA Catalog of Known Exploited Vulnerabilities",
+ "catalogVersion": "2026.12.22",
+ "dateReleased": "2026-12-22T17:44:22.387Z",
+ "count": 4,
+ "vulnerabilities": [
+  {
+   "cveID": "CVE-2020-28949",
+   "vendorProject": "PEAR",
+   "product": "Archive_Tar",
+   "vulnerabilityName": "PEAR Archive_Tar Deserialization of Untrusted Data Vulnerability",
+   "dateAdded": "2022-08-25",
+   "shortDescription": "PEAR Archive_Tar allows an unserialization attack because phar: is blocked but PHAR: is not blocked. PEAR stands for PHP Extension and Application Repository and it is an open-source framework and distribution system for reusable PHP components with known usage in third-party products such as Drupal Core and Red Hat Linux.",
+   "requiredAction": "Apply updates per vendor instructions.",
+   "dueDate": "2022-09-15",
+   "knownRansomwareCampaignUse": "Unknown",
+   "forensicTriage": "No",
+   "notes": "https://pear.php.net/bugs/bug.php?id=27002, https://www.drupal.org/sa-core-2020-013, https://access.redhat.com/security/cve/cve-2020-28949; https://nvd.nist.gov/vuln/detail/CVE-2020-28949",
+   "cwes": [
+    "CWE-74"
+   ]
+  },
+  {
+   "cveID": "CVE-2018-7602",
+   "vendorProject": "Drupal",
+   "product": "Core",
+   "vulnerabilityName": "Drupal Core Remote Code Execution Vulnerability",
+   "dateAdded": "2022-04-13",
+   "shortDescription": "A remote code execution vulnerability exists within multiple subsystems of Drupal that can allow attackers to exploit multiple attack vectors on a Drupal site.",
+   "requiredAction": "Apply updates per vendor instructions.",
+   "dueDate": "2022-05-04",
+   "knownRansomwareCampaignUse": "Known",
+   "forensicTriage": "No",
+   "notes": "https://nvd.nist.gov/vuln/detail/CVE-2018-7602",
+   "cwes": []
+  },
+  {
+   "cveID": "CVE-2019-6340",
+   "vendorProject": "Drupal",
+   "product": "Core",
+   "vulnerabilityName": "Drupal Core Remote Code Execution Vulnerability",
+   "dateAdded": "2022-03-25",
+   "shortDescription": "In Drupal Core, some field types do not properly sanitize data from non-form sources. This can lead to arbitrary PHP code execution in some cases.",
+   "requiredAction": "Apply updates per vendor instructions.",
+   "dueDate": "2022-04-15",
+   "knownRansomwareCampaignUse": "Unknown",
+   "forensicTriage": "No",
+   "notes": "https://nvd.nist.gov/vuln/detail/CVE-2019-6340",
+   "cwes": [
+    "CWE-502"
+   ]
+  },
+  {
+   "cveID": "CVE-2018-7600",
+   "vendorProject": "Drupal",
+   "product": "Drupal core",
+   "vulnerabilityName": "Drupal core Remote Code Execution Vulnerability",
+   "dateAdded": "2021-11-03",
+   "shortDescription": "Drupal core contains a remote code execution vulnerability that could allow an attacker to exploit multiple attack vectors on a Drupal site, resulting in complete site compromise.",
+   "requiredAction": "Apply updates per vendor instructions.",
+   "dueDate": "2022-05-03",
+   "knownRansomwareCampaignUse": "Known",
+   "forensicTriage": "No",
+   "notes": "https://nvd.nist.gov/vuln/detail/CVE-2018-7600",
+   "cwes": [
+    "CWE-20"
+   ]
+  }
+ ]
+}

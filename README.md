@@ -1,0 +1,151 @@
+# Vulnipedia
+
+![versión](https://img.shields.io/badge/versión-0.1.0-blue) ![python](https://img.shields.io/badge/python-3.9%2B-blue) ![licencia](https://img.shields.io/badge/licencia-MIT-green)
+
+Aplicación de escritorio para Linux (también funciona en Windows). Escribes un **producto y su versión** y te dice:
+
+- **qué CVE le afectan**, con su gravedad CVSS y por qué afectan («8.5.0 ≤ v < 8.5.1»);
+- **cuáles se están explotando de verdad**, según el catálogo KEV de la CISA;
+- **qué es cada tipo de fallo (CWE)**, con una wiki en español: qué es, cómo reconocerlo, un ejemplo y cómo se arregla.
+
+Además, guarda tus **hallazgos** de CTF, auditorías o bug bounty y los exporta a Markdown para tus writeups o informes.
+
+![Vulnipedia buscando Drupal 8.5.0](docs/captura.png)
+
+## Ejemplo
+
+Producto **Drupal** y versión **8.5.0**: salen 47 CVE, 7 de ellos explotados (KEV). Entre ellos:
+
+| | CVSS | CVE | Tipo |
+|---|---|---|---|
+| KEV | 9.8 | **CVE-2018-7600 (Drupalgeddon 2)** | CWE-20 |
+| KEV | 9.8 | CVE-2018-7602 (Drupalgeddon 3) | CWE-94 |
+| KEV | 8.1 | CVE-2019-6340 | CWE-502 |
+| | 9.8 | CVE-2019-6339 | CWE-20 |
+
+Con la versión 8.5.1, CVE-2018-7600 ya no sale, porque se arregló en esa versión.
+
+## Instalar en Linux
+
+Necesitas Python 3.9 o superior con tkinter:
+
+```bash
+# Debian, Ubuntu, Kali, Mint
+sudo apt install python3-tk pipx
+# Fedora
+sudo dnf install python3-tkinter pipx
+# Arch, Manjaro
+sudo pacman -S tk python-pipx
+```
+
+Después instala Vulnipedia:
+
+```bash
+pipx install https://github.com/BV-cs0/vulnipedia/archive/refs/heads/main.zip
+vulnipedia                  # abre la ventana
+vulnipedia --crear-acceso   # la añade al menú de aplicaciones
+```
+
+También puedes ejecutarla sin instalar: descarga el código y lanza `python3 -m vulnipedia` desde la carpeta.
+
+## Cómo se usa
+
+Las pestañas, de izquierda a derecha, son **Escanear**, **Buscar**, **Wiki** y **Hallazgos**.
+**Escanear** lanza nmap y busca los CVE de lo que encuentra. **Buscar** sirve para un producto y una versión concretos:
+
+1. **Producto:** escribe su nombre («drupal», «openssl», «apache tomcat») y pulsa *Buscar producto*. Si ya sabes cómo lo llama NVD, escribe `fabricante:producto` (por ejemplo `drupal:drupal`).
+2. **Versión:** escribe la tuya (`8.5.0`, `8.5.0-rc1`) o elígela en la lista. Si no sabes la versión exacta, escribe la rama (`8`, `8.x`, `8.5` o incluso `Drupal 8`) y saldrán los CVE que afectan a alguna versión de esa rama, cada uno con los tramos de versiones afectados.
+3. **Buscar CVE.** Primero salen los explotados, luego por gravedad. Puedes filtrar por tipo de fallo o dejar solo los KEV.
+4. Al pinchar un CVE ves su ficha: el rango de versiones afectadas, la ficha KEV, la descripción, las referencias (los exploits públicos van primero) y el enlace a la wiki de su CWE. Con *Guardar como hallazgo* lo pasas a la pestaña **Hallazgos**.
+
+> **Ojo:** un fallo que encuentres en la web propia de una empresa normalmente **no tiene CVE**. Los CVE son para software que se publica, no para una web concreta. En ese caso lo que te sirve para el informe es el **CWE** (el tipo de fallo), que tienes en la pestaña *Wiki*.
+
+## Escanear con nmap
+
+La pestaña **Escanear** junta nmap y Vulnipedia: lanza nmap con detección de versiones (`-sV`) y, para cada
+servicio que encuentra con su versión, busca los CVE en NVD y marca los que se están explotando (KEV).
+
+Escanea solo equipos para los que tengas permiso: los tuyos, los de un CTF o los de un programa de bug bounty
+que lo permita.
+
+1. Instala nmap: `sudo apt install nmap` (Debian, Ubuntu, Kali), `sudo dnf install nmap` (Fedora) o
+   `sudo pacman -S nmap` (Arch). Sin nmap, la pestaña sigue sirviendo para abrir XML.
+2. Escribe el **objetivo**: una IP (`10.10.11.42`), una red (`192.168.1.0/24`, como mucho /16), un rango
+   (`10.0.0.1-20`) o un nombre de equipo. Puedes poner varios separados por espacios o comas.
+3. Elige un **perfil** o escribe tus propias **opciones de nmap**:
+
+   | Perfil | Opciones |
+   |---|---|
+   | Rápido | `-sV -T4 --top-ports 1000 --open` |
+   | Estándar | `-sC -sV -T4 --open` |
+   | Completo | `-sV -sC -T4 -p- --open` |
+   | Discreto | `-sV -T2 --top-ports 1000 --open` |
+
+   Si cambias las opciones (por ejemplo `-p- -sV --open` o `--script vuln -p 80,443`), el perfil pasa a
+   *Personalizado*. Solo no se admiten las que chocan con la app: `-oN/-oX/-oG/-oA` (el resultado lo guarda
+   ella), `-iL`/`-iR` (los objetivos van en su campo) y `--resume`. Sin `-sV` nmap no saca versiones y no
+   habrá CVE.
+4. Pulsa **> Escanear**. En *Salida de nmap* ves lo que va haciendo y en la barra, el progreso. **Cancelar**
+   lo para.
+5. Al acabar, Vulnipedia busca los CVE de cada servicio. Arriba ves cuántos hay de cada gravedad (crítica en
+   morado, alta en rojo, media en naranja, baja en amarillo) y cuántos están explotados.
+6. Cada puerto tiene un **riesgo**: *alta* (actuar ya: CVE explotados o críticos, Telnet, FTP anónimo, un
+   script de nmap que lo marca como VULNERABLE), *media* (revisar: CVE altos o medios, SMB, RDP, bases de
+   datos expuestas…) o *baja* (informativo). Los botones *todos / alta / media / baja* filtran el árbol.
+7. **Recomendaciones** lista los puertos de más a menos riesgo con por qué y qué hacer para corregirlo
+   (actualizar a la versión que ya no tiene esos CVE, cerrar el puerto, desactivar el acceso anónimo…).
+   La ficha de cada puerto lo repite, junto a lo que han comprobado los scripts de nmap (`-sC`).
+8. En el árbol tienes equipo → puerto → CVE. Al pinchar un CVE ves su ficha; con doble clic se abre en NVD.
+   Desde un puerto, **Ver en Buscar** lleva esa versión a la pestaña Buscar.
+9. **Historial** guarda todos tus escaneos: elige uno para volver a verlo.
+10. **Exportar informe…** genera un informe en Markdown con los equipos, los puertos y los CVE de cada
+    servicio. Revisa la orden y las direcciones antes de compartirlo.
+
+Si ya tienes un escaneo hecho con `nmap -sV -oX salida.xml …`, ábrelo con **Abrir XML…**: se analiza igual.
+Para probar sin escanear nada, abre `tests/datos/nmap_dos_hosts.xml`.
+
+Detalles:
+
+- Sin root, nmap usa *connect scan*, que es más lento y ruidoso que el SYN de `sudo`. Vulnipedia nunca usa sudo.
+- El aspecto es tipo terminal (fondo negro, letra verde). En **Ajustes → Aspecto** puedes cambiar al tema claro.
+- Los escaneos se guardan en la carpeta de datos (`~/.local/share/vulnipedia/escaneos/`), solo legibles por ti.
+- Si nmap no saca la versión de un servicio, no se le buscan CVE: prueba el perfil con scripts o búscalo a mano.
+- **Backports:** las distribuciones Linux corrigen fallos sin cambiar el número de versión (por ejemplo,
+  «OpenSSH 7.2p2 Ubuntu 4ubuntu2.10» puede tener parches que «7.2p2» no tiene). Confirma cada CVE antes de
+  reportarlo.
+
+## De dónde salen los datos
+
+- **CVE y versiones:** la API 2.0 de [NVD](https://nvd.nist.gov/) (NIST).
+- **Vulnerabilidades explotadas:** el [catálogo KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) de la CISA.
+- **Tipos de vulnerabilidad:** [MITRE CWE](https://cwe.mitre.org/). Las fichas en español de la wiki son propias.
+
+Las respuestas se guardan en caché (`~/.cache/vulnipedia`): los CVE y la lista KEV durante 24 horas, y los productos y sus versiones durante 7 días. Con *Actualizar datos* se vuelven a descargar.
+
+Este producto usa la API de NVD, pero NVD no lo avala ni lo certifica.
+
+### Límites de la API de NVD
+
+Sin clave, NVD admite 5 consultas cada 30 segundos y Vulnipedia espera 6 segundos entre una y otra. Con una [clave gratuita](https://nvd.nist.gov/developers/request-an-api-key) va unas 10 veces más rápido. Se pone en *Ajustes → Clave de la API de NVD…* y se guarda en `~/.config/vulnipedia/ajustes.json` con permisos `600`.
+
+## Dónde guarda tus cosas
+
+| Qué | Dónde |
+|---|---|
+| Hallazgos | `~/.local/share/vulnipedia/hallazgos.db` |
+| Ajustes (clave de la API) | `~/.config/vulnipedia/ajustes.json` |
+| Caché | `~/.cache/vulnipedia/` |
+
+Si hay una versión nueva, la barra de abajo lo avisa con un enlace para descargarla. Vulnipedia nunca se actualiza sola.
+
+## Desarrollo
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+Sin dependencias: solo la biblioteca estándar de Python.
+
+## Licencia
+
+MIT © Bryan Valenzuela

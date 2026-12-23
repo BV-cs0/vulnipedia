@@ -1,0 +1,366 @@
+{
+ "resultsPerPage": 16,
+ "startIndex": 0,
+ "totalResults": 16,
+ "format": "NVD_CPE",
+ "version": "2.0",
+ "timestamp": "2026-12-23T10:38:35.687",
+ "products": [
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:7.57:*:*:*:*:*:*:*",
+    "cpeNameId": "2F79DC0E-C085-4A5C-B1E5-BEA61DEEBFBA",
+    "lastModified": "2018-04-06T17:29:56.190",
+    "created": "2018-04-06T17:29:56.190",
+    "titles": [
+     {
+      "title": "Drupal 7.57",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases?api_version%5B%5D=103",
+      "type": "Version"
+     },
+     {
+      "ref": "https://www.drupal.org/",
+      "type": "Vendor"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:7.58:*:*:*:*:*:*:*",
+    "cpeNameId": "9D7C4AF5-25E3-4603-A9DC-7C1EF16C40D0",
+    "lastModified": "2018-10-23T14:06:48.907",
+    "created": "2018-10-23T14:06:48.907",
+    "titles": [
+     {
+      "title": "Drupal 7.58",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/",
+      "type": "Vendor"
+     },
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases?api_version%5B%5D=103",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.0:*:*:*:*:*:*:*",
+    "cpeNameId": "FDCEECE9-258F-425D-9C52-A437A0CD0A5B",
+    "lastModified": "2018-10-23T14:06:49.110",
+    "created": "2018-10-23T14:06:49.110",
+    "titles": [
+     {
+      "title": "Drupal 8.5.0",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/",
+      "type": "Vendor"
+     },
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases?api_version%5B%5D=103",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.1:*:*:*:*:*:*:*",
+    "cpeNameId": "9B4DD280-6C9F-43DB-BEE4-C13CFF3CC0D7",
+    "lastModified": "2018-10-23T14:06:49.173",
+    "created": "2018-10-23T14:06:49.173",
+    "titles": [
+     {
+      "title": "Drupal 8.5.1",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/",
+      "type": "Vendor"
+     },
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases?api_version%5B%5D=103",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.6.0:*:*:*:*:*:*:*",
+    "cpeNameId": "C6CF2C23-091B-47C8-B08A-1DCB4232FEB1",
+    "lastModified": "2018-10-23T14:06:49.703",
+    "created": "2018-10-23T14:06:49.703",
+    "titles": [
+     {
+      "title": "Drupal 8.6.0",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/",
+      "type": "Vendor"
+     },
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases?api_version%5B%5D=103",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.3.9:*:*:*:*:*:*:*",
+    "cpeNameId": "25F80646-C8F1-4CBF-9B65-C6ED81F75783",
+    "lastModified": "2019-01-22T16:46:29.753",
+    "created": "2019-01-22T16:46:29.753",
+    "titles": [
+     {
+      "title": "Drupal 8.3.9",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases/8.3.4",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.4.5:*:*:*:*:*:*:*",
+    "cpeNameId": "DCD3EAC1-42CD-4917-8153-17CE029C4558",
+    "lastModified": "2019-01-22T16:46:30.677",
+    "created": "2019-01-22T16:46:30.677",
+    "titles": [
+     {
+      "title": "Drupal 8.4.5",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases/8.3.4",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.0:-:*:*:*:*:*:*",
+    "cpeNameId": "662D4014-1C19-4FAE-A2B3-837AF1163954",
+    "lastModified": "2019-05-09T18:15:46.063",
+    "created": "2019-05-09T18:15:46.063",
+    "titles": [
+     {
+      "title": "Drupal 8.5.0",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.0:alpha1:*:*:*:*:*:*",
+    "cpeNameId": "4FFD8D68-CB91-40EA-B648-6B039BC740F1",
+    "lastModified": "2019-05-09T18:15:46.190",
+    "created": "2019-05-09T18:15:46.190",
+    "titles": [
+     {
+      "title": "Drupal 8.5.0 Alpha1",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.0:beta1:*:*:*:*:*:*",
+    "cpeNameId": "DD690C13-95B7-4341-9C00-15B385956667",
+    "lastModified": "2019-05-09T18:15:46.313",
+    "created": "2019-05-09T18:15:46.313",
+    "titles": [
+     {
+      "title": "Drupal 8.5.0 Beta1",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.0:rc1:*:*:*:*:*:*",
+    "cpeNameId": "E2F96D2C-23CC-410D-A80B-E5FF40EBB32D",
+    "lastModified": "2019-05-09T18:15:46.423",
+    "created": "2019-05-09T18:15:46.423",
+    "titles": [
+     {
+      "title": "Drupal 8.5.0 Release Candidate 1",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.6.0:-:*:*:*:*:*:*",
+    "cpeNameId": "8D0BE948-84D8-4104-856E-D976C44287E6",
+    "lastModified": "2019-05-09T18:15:46.563",
+    "created": "2019-05-09T18:15:46.563",
+    "titles": [
+     {
+      "title": "Drupal 8.6.0",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.6.0:alpha1:*:*:*:*:*:*",
+    "cpeNameId": "5834AAA8-011E-4DD8-96C8-3080B1083516",
+    "lastModified": "2019-05-09T18:15:46.690",
+    "created": "2019-05-09T18:15:46.690",
+    "titles": [
+     {
+      "title": "Drupal 8.6.0 Alpha1",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.6.0:beta1:*:*:*:*:*:*",
+    "cpeNameId": "21B82823-E16C-40E0-9799-56867B7B6F33",
+    "lastModified": "2019-05-09T18:15:46.813",
+    "created": "2019-05-09T18:15:46.813",
+    "titles": [
+     {
+      "title": "Drupal 8.6.0 Beta1",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.6.0:beta2:*:*:*:*:*:*",
+    "cpeNameId": "364CF450-D0DD-416B-A0C6-5E04EFEF28D1",
+    "lastModified": "2019-05-09T18:15:46.940",
+    "created": "2019-05-09T18:15:46.940",
+    "titles": [
+     {
+      "title": "Drupal 8.6.0 Beta2",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.6.0:rc1:*:*:*:*:*:*",
+    "cpeNameId": "58C7D8C8-1026-4F3C-A44B-DF77962123CE",
+    "lastModified": "2019-05-09T18:15:47.063",
+    "created": "2019-05-09T18:15:47.063",
+    "titles": [
+     {
+      "title": "Drupal 8.6.0 Release Candidate 1",
+      "lang": "en"
+     }
+    ],
+    "refs": [
+     {
+      "ref": "https://www.drupal.org/project/drupal/releases",
+      "type": "Version"
+     }
+    ]
+   }
+  }
+ ]
+}
