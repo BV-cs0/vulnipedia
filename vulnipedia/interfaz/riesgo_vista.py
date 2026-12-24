@@ -55,7 +55,7 @@ def recomendaciones(filas: Dict[str, tuple], riesgos: Dict[str, Riesgo],
              for e in equipos for r in (evaluar_equipo(e),) if r is not None]
     for iid, riesgo in riesgos.items():
         equipo, puerto, _resultado = filas[iid]
-        titulo = inventario.destino(equipo, puerto) + f"/{puerto.protocolo}"
+        titulo = inventario.destino(equipo, puerto) + "/" + inventario.nombre_puerto(puerto).split("/")[1]
         servicio = " ".join(x for x in (puerto.servicio, puerto.producto, puerto.version.split(" ")[0]) if x)
         lista.append((titulo, servicio or "servicio desconocido", riesgo))
     return sorted(lista, key=lambda x: x[2].orden)

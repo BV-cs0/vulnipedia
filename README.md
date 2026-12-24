@@ -85,6 +85,13 @@ que lo permita.
    *Personalizado*. Solo no se admiten las que chocan con la app: `-oN/-oX/-oG/-oA` (el resultado lo guarda
    ella), `-iL`/`-iR` (los objetivos van en su campo) y `--resume`. Sin `-sV` nmap no saca versiones y no
    habrá CVE.
+   Con **Analizar también las webs con WhatWeb** marcado, al acabar nmap se lanza
+   [WhatWeb](https://github.com/urbanadventurer/WhatWeb) sobre cada puerto web (http, https…). Detecta qué hay
+   dentro (WordPress, Drupal, Joomla, PHP, jQuery, nginx…) y Vulnipedia busca también sus CVE: salen como
+   filas `80/web` debajo del puerto. Por defecto usa `-a 1` (una sola petición por web); en *Opciones de
+   WhatWeb* puedes poner, por ejemplo, `-a 3` o `--user-agent "…"`. Para analizar **solo una web**, sin nmap,
+   escribe su URL en *Objetivo* (`http://10.10.11.42/` o `https://web.htb:8443/`). WhatWeb viene en Parrot y
+   Kali; si no lo tienes: `sudo apt install whatweb`.
 4. Pulsa **> Escanear**. En *Salida de nmap* ves lo que va haciendo y en la barra, el progreso. **Cancelar**
    lo para.
 5. Al acabar, Vulnipedia busca los CVE de cada servicio. Arriba ves cuántos hay de cada gravedad (crítica en
@@ -92,6 +99,12 @@ que lo permita.
 6. Cada puerto tiene un **riesgo**: *alta* (actuar ya: CVE explotados o críticos, Telnet, FTP anónimo, un
    script de nmap que lo marca como VULNERABLE), *media* (revisar: CVE altos o medios, SMB, RDP, bases de
    datos expuestas…) o *baja* (informativo). Los botones *todos / alta / media / baja* filtran el árbol.
+   Si tienes **Metasploit** instalado (viene en Parrot y Kali), Vulnipedia lee su catálogo de módulos en tu
+   equipo, sin internet, y marca en la columna **MSF** los CVE que tienen módulo: *Sí* si hay un exploit
+   público, *aux* si solo hay módulos auxiliares. En la ficha del CVE sale el nombre del módulo. Un exploit
+   público sube el riesgo del puerto a *alta*: es un ataque listo para usar, así que conviene corregirlo antes.
+   Vulnipedia solo avisa: no lanza msfconsole. Si tu Metasploit está en otro sitio, indica la ruta de
+   `modules_metadata_base.json` con la variable `VULNIPEDIA_MSF`.
 7. **Recomendaciones** lista los puertos de más a menos riesgo con por qué y qué hacer para corregirlo
    (actualizar a la versión que ya no tiene esos CVE, cerrar el puerto, desactivar el acceso anónimo…).
    La ficha de cada puerto lo repite, junto a lo que han comprobado los scripts de nmap (`-sC`).

@@ -114,6 +114,29 @@ class PruebasPestanaEscanear(unittest.TestCase):
         equipo = self.arbol.get_children()[0]
         self.assertEqual(self.arbol.get_children(equipo), ())     # aún sin riesgo: nada es «alta»
 
+    def test_tras_nmap_lanza_whatweb_sobre_las_webs(self):
+        barra = self.pestana._barra
+        with mock.patch.object(barra, "quiere_whatweb", return_value=True), \
+                mock.patch.object(barra, "lanzar_whatweb") as lanzar, \
+                mock.patch.object(self.pestana, "_mostrar") as mostrar:
+            self.pestana._tras_nmap(ARCHIVO, leer_archivo(ARCHIVO))
+        self.assertEqual(lanzar.call_args.args[:2], (("http://10.10.11.42:80/",), ARCHIVO))
+        mostrar.assert_called_once()         # no se pudo lanzar de verdad (simulado): se enseña lo de nmap
+        with mock.patch.object(barra, "quiere_whatweb", return_value=False), \
+                mock.patch.object(barra, "lanzar_whatweb") as lanzar:
+            self.pestana._tras_nmap(ARCHIVO, leer_archivo(ARCHIVO))
+        lanzar.assert_not_called()
+
+    def test_tecnologias_web_en_el_arbol(self):
+        from vulnipedia import whatweb
+        informe = whatweb.unir(leer_archivo(ARCHIVO), whatweb.leer_json(DATOS / "whatweb.json")[1])
+        self.pestana._mostrar(ARCHIVO, informe)
+        equipo = self.arbol.get_children()[0]
+        textos = [self.arbol.item(i, "text") for i in self.arbol.get_children(equipo)]
+        self.assertEqual(textos[:4], ["22/tcp", "80/tcp", "80/web", "80/web"])
+        self.assertEqual(self.arbol.set(self.arbol.get_children(equipo)[2], "version"), "WordPress 5.8.1")
+        self.assertIn("3 puertos abiertos", self.arbol.set(equipo, "version"))   # lo de WhatWeb no cuenta
+
     def test_sin_casilla_de_permiso_y_opciones_propias(self):
         barra = self.pestana._barra
         self.assertFalse(hasattr(barra, "_permiso"))

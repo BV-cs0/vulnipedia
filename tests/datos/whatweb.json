@@ -1,0 +1,4 @@
+[
+{"target":"http://10.10.11.42:80/","http_status":301,"request_config":{"headers":{"User-Agent":"WhatWeb/0.5.5"}},"plugins":{"Apache":{"version":["2.4.49"]},"HTTPServer":{"string":["Apache/2.4.49 (Unix)"]},"RedirectLocation":{"string":["http://10.10.11.42/wp/"]},"Country":{"string":["RESERVED"],"module":["ZZ"]}}},
+{"target":"http://10.10.11.42/wp/","http_status":200,"request_config":{"headers":{"User-Agent":"WhatWeb/0.5.5"}},"plugins":{"Apache":{"version":["2.4.49"]},"WordPress":{"version":["5.8.1"]},"PHP":{"version":["7.2.34"]},"JQuery":{"version":["1.12.4"]},"Bootstrap":{},"Title":{"string":["Blog <script>"]},"MetaGenerator":{"string":["WordPress 5.8.1"]},"Modernizr":{"version":["2.6.2"]},"X-Powered-By":{"string":["PHP/7.2.34"]}}},
+{"target":"http://10.10.11.50:9999/","http_status":200,"plugins":{"nginx":{"version":["1.14.0"]}}},

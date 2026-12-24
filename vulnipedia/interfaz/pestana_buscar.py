@@ -17,7 +17,7 @@ from .tema import colorear_gravedad
 
 TODOS = "Todos los tipos"
 CONSULTA_DIRECTA = "Consulta directa"
-COLUMNAS = (("kev", "KEV", 48), ("cvss", "CVSS", 56), ("gravedad", "Gravedad", 80), ("cve", "CVE", 140),
+COLUMNAS = (("kev", "KEV", 48), ("msf", "MSF", 60), ("cvss", "CVSS", 56), ("gravedad", "Gravedad", 80), ("cve", "CVE", 140),
             ("tipo", "Tipo", 220), ("afecta", "Versiones afectadas", 190), ("publicado", "Publicado", 92),
             ("resumen", "Resumen", 440))
 
@@ -110,7 +110,7 @@ class PestanaBuscar(ttk.Frame):
         for nombre, titulo, ancho in COLUMNAS:
             self._tabla.heading(nombre, text=titulo, command=lambda n=nombre: self._ordenar(n))
             self._tabla.column(nombre, width=ancho, minwidth=40, stretch=(nombre == "resumen"),
-                               anchor="center" if nombre in ("kev", "cvss") else "w")
+                               anchor="center" if nombre in ("kev", "msf", "cvss") else "w")
         colorear_gravedad(self._tabla)
         barra = ttk.Scrollbar(marco, orient="vertical", command=self._tabla.yview)
         self._tabla.configure(yscrollcommand=barra.set)
@@ -326,7 +326,8 @@ class PestanaBuscar(ttk.Frame):
         cve = r.cve
         tipos = ", ".join(f"{c} {self.servicios.wiki.nombre(c)}".strip() for c in cve.cwes) or "—"
         resumen = cve.descripcion.replace("\n", " ")
-        return ("Sí" if cve.kev else "", f"{cve.cvss:.1f}" if cve.cvss is not None else "—",
+        msf = "Sí" if cve.exploit_publico else ("aux" if cve.metasploit else "")      # aux: sin exploit
+        return ("Sí" if cve.kev else "", msf, f"{cve.cvss:.1f}" if cve.cvss is not None else "—",
                 gravedad_es(cve.gravedad), cve.id, tipos, r.motivo or "—", cve.publicado,
                 resumen[:120] + ("…" if len(resumen) > 120 else ""))
 
@@ -341,12 +342,13 @@ class PestanaBuscar(ttk.Frame):
 
     def _ordenar(self, columna: str) -> None:
         """Primer clic: de mayor a menor en números y fechas, alfabético en texto. Segundo clic: al revés."""
-        claves = {"kev": lambda r: r.cve.kev, "cvss": lambda r: r.cve.cvss or -1,
+        claves = {"kev": lambda r: r.cve.kev, "msf": lambda r: (r.cve.exploit_publico, bool(r.cve.metasploit)),
+                  "cvss": lambda r: r.cve.cvss or -1,
                   "gravedad": lambda r: r.cve.cvss or -1, "cve": lambda r: clave(r.cve.id),
                   "tipo": lambda r: r.cve.cwes, "afecta": lambda r: r.motivo,
                   "publicado": lambda r: r.cve.publicado,
                   "resumen": lambda r: r.cve.descripcion}
-        descendente = columna in ("kev", "cvss", "gravedad", "publicado")
+        descendente = columna in ("kev", "msf", "cvss", "gravedad", "publicado")
         if self._orden[0] == columna:
             descendente = not self._orden[1]
         self._resultados = sorted(self._resultados, key=claves[columna], reverse=descendente)

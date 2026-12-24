@@ -1,0 +1,9 @@
+{
+  "exploit_unix/webapp/drupal_drupalgeddon2": {"name": "Drupal Drupalgeddon 2 Forms API Property Injection", "fullname": "exploit/unix/webapp/drupal_drupalgeddon2", "rank": 600, "type": "exploit", "references": ["CVE-2018-7600", "URL-https://www.drupal.org/sa-core-2018-002", "EDB-44448"]},
+  "auxiliary_scanner/http/apache_normalize_path": {"name": "Apache 2.4.49/2.4.50 Traversal RCE scanner", "fullname": "auxiliary/scanner/http/apache_normalize_path", "rank": 300, "type": "auxiliary", "references": ["CVE-2021-41773", "cve-2021-42013"]},
+  "exploit_multi/http/apache_normalize_path_rce": {"name": "Apache 2.4.49/2.4.50 Traversal RCE", "fullname": "exploit/multi/http/apache_normalize_path_rce", "rank": 600, "type": "exploit", "references": ["CVE-2021-41773", "CVE-2021-42013"]},
+  "post_linux/gather/x": {"name": "post", "fullname": "post/linux/gather/x", "rank": 0, "type": "post", "references": ["CVE-2021-41773"]},
+  "raro": {"fullname": "exploit/../../etc/passwd", "references": ["CVE-2020-0001"]},
+  "raro2": {"fullname": "exploit/x", "references": "CVE-2020-0002"},
+  "raro3": 5
+}

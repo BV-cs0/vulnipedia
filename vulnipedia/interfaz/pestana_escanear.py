@@ -1,15 +1,15 @@
-"""Pestaña «Escanear»: lanza nmap -sV (o abre su XML) y enseña los CVE de cada servicio por equipo y puerto."""
+"""Pestaña «Escanear»: lanza nmap (y WhatWeb) o abre un escaneo, y enseña los CVE por equipo, puerto y web."""
 import tkinter as tk
 from itertools import islice
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Dict, Iterator, List, Optional, Protocol, Tuple
 
-from .. import analisis, inventario
+from .. import analisis, inventario, whatweb
 from ..analisis import AnalisisServicio
 from ..filtro import Resultado
 from ..modelos import Producto
-from ..nmap_xml import Host, Informe, Puerto, leer_archivo
+from ..nmap_xml import Host, Informe, Puerto
 from ..servicios import Servicios
 from .detalle import URL_NVD, pintar_detalle
 from . import tema
@@ -17,6 +17,7 @@ from .estilos import MARGEN, EscritorTexto, abrir_enlace, gravedad_es, texto_en_
 from .lanzador import BarraEscaneo
 from ..riesgo import Riesgo, evaluar
 from .ficha_servicio import pintar_ficha
+from .flujo_escaneo import FlujoEscaneo
 from .riesgo_vista import (FiltroRiesgo, aplicar_filtro, pintar_recomendaciones, preparar_colores,
                            recomendaciones, vaciar_arbol)
 from .resumen_gravedad import ResumenGravedad
@@ -25,9 +26,8 @@ from .resumen_gravedad import ResumenGravedad
 # versiones afectadas). Los títulos dicen las dos cosas.
 COLUMNAS = (("#0", "Equipo · puerto · CVE", 220), ("riesgo", "Riesgo", 70), ("servicio", "Servicio / gravedad", 175),
             ("version", "Producto / tipo de fallo", 250), ("estado", "Estado / versiones", 150),
-            ("cve", "CVE", 110), ("kev", "KEV", 50), ("cvss", "CVSS", 60))
+            ("cve", "CVE", 110), ("kev", "KEV", 50), ("msf", "MSF", 50), ("cvss", "CVSS", 60))
 LOTE = 200
-MAX_LINEAS_SALIDA = 5000
 Fila = Tuple[Host, Optional[Puerto], Optional[Resultado]]
 
 
@@ -40,15 +40,19 @@ class Ventana(Protocol):
 
 
 def _contar_abiertos(equipo: Host) -> str:
-    cuantos = sum(p.estado == "open" for p in equipo.puertos)
+    cuantos = sum(p.estado == "open" and not inventario.es_tecnologia(p) for p in equipo.puertos)
     return "1 puerto abierto" if cuantos == 1 else f"{cuantos} puertos abiertos"
+
+
+def _msf(cve) -> str:
+    return "Sí" if cve.exploit_publico else ("aux" if cve.metasploit else "")   # aux: módulo sin exploit
 
 
 def _producto_y_version(p: Puerto) -> str:
     return " ".join(x for x in (p.producto, p.version) if x) or "Sin identificar"
 
 
-class PestanaEscanear(ttk.Frame):
+class PestanaEscanear(FlujoEscaneo, ttk.Frame):
     def __init__(self, padre: tk.Misc, servicios: Servicios, ventana: Ventana):
         super().__init__(padre, padding=MARGEN)
         self.servicios = servicios
@@ -60,6 +64,7 @@ class PestanaEscanear(ttk.Frame):
         self._analisis: inventario.Analisis = {}
         self._riesgos: Dict[str, Riesgo] = {}          # fila del puerto → su riesgo
         self._posiciones: Dict[str, Tuple[str, int]] = {}   # fila del puerto → (equipo, posición), para el filtro
+        self._encadenado = False           # WhatWeb justo después de nmap
         self._tanda = 0                    # cambia con cada informe: los análisis de uno anterior se ignoran
         self._parar = False
         self._construir()
@@ -68,9 +73,9 @@ class PestanaEscanear(ttk.Frame):
 
     def _construir(self) -> None:
         self._barra = BarraEscaneo(self, self.servicios, self._linea_nmap, self._empieza_nmap, self._termina_nmap,
-                                   al_elegir_historial=self._abrir_ruta)
+                                   al_elegir_historial=self._abrir_ruta, al_terminar_web=self._termina_solo_web)
         self._barra.pack(fill="x")
-        self._abrir = ttk.Button(self._barra.acciones, text="Abrir XML…", command=self.abrir)
+        self._abrir = ttk.Button(self._barra.acciones, text="Abrir escaneo…", command=self.abrir)
         self._abrir.pack(side="left")
         self._exportar = ttk.Button(self._barra.acciones, text="Exportar informe…", command=self.exportar,
                                     state="disabled")
@@ -97,6 +102,8 @@ class PestanaEscanear(ttk.Frame):
             t.escribir("Escanear con nmap y ver sus CVE\n", "titulo")
             t.escribir("Escribe una IP, una red (192.168.1.0/24) o un nombre de equipo, elige un perfil o escribe "
                        "tus propias opciones de nmap y pulsa «Escanear». También puedes abrir un XML (-oX).\n")
+            t.escribir("Con «Analizar también las webs», WhatWeb mira qué hay dentro de cada web (WordPress, PHP, "
+                       "jQuery…). Escribe una URL (http://…) para analizar solo esa web, sin nmap.\n")
             t.escribir("Para cada servicio con versión, Vulnipedia busca sus CVE en NVD y marca los explotados.")
 
     def _construir_arbol(self, padre: tk.Misc) -> ttk.Frame:
@@ -117,45 +124,6 @@ class PestanaEscanear(ttk.Frame):
         self._arbol.bind("<<TreeviewSelect>>", lambda _e: self._seleccionado())
         self._arbol.bind("<Double-1>", lambda _e: self._doble_clic())
         return marco
-
-    # ---------- nmap ----------
-
-    def _empieza_nmap(self, orden: List[str]) -> None:
-        self._abrir.state(["disabled"])
-        self._exportar.state(["disabled"])
-        self._fichas.select(1)
-        self._salida.configure(state="normal")
-        self._salida.delete("1.0", "end")
-        self._salida.insert("end", "$ " + " ".join(orden) + "\n", "codigo")
-        self._salida.configure(state="disabled")
-
-    def _linea_nmap(self, linea: str) -> None:
-        self._salida.configure(state="normal")
-        self._salida.insert("end", linea + "\n")
-        sobran = int(self._salida.index("end-1c").split(".")[0]) - MAX_LINEAS_SALIDA
-        if sobran > 0:
-            self._salida.delete("1.0", f"{sobran + 1}.0")
-        self._salida.configure(state="disabled")
-        self._salida.see("end")
-
-    def _termina_nmap(self, codigo: int, xml: Path, cancelado: bool) -> None:
-        self._liberar()
-        if cancelado:
-            self.ventana.estado("Escaneo cancelado.")
-            return
-        if codigo != 0 and (not xml.exists() or xml.stat().st_size == 0):
-            self._error_de_nmap(codigo)
-            return
-        # Con error, nmap puede dejar un XML a medias: si no se puede leer, lo que importa es su mensaje.
-        al_fallar = (lambda _e: self._error_de_nmap(codigo)) if codigo != 0 else self._fallo
-        self._lanzar(lambda: leer_archivo(xml), lambda datos: self._mostrar(xml, datos, True),
-                     "Leyendo el resultado de nmap…", al_fallar)
-
-    def _error_de_nmap(self, codigo: int) -> None:
-        self._liberar()
-        self._barra.ocupado(f"nmap ha fallado (código {codigo}).", 0)
-        ultimas = self._salida.get("end-12l", "end").strip()
-        messagebox.showerror("Vulnipedia", f"nmap ha fallado (código {codigo}).\n\n{ultimas}", parent=self)
 
     # ---------- abrir y exportar ----------
 
@@ -180,8 +148,9 @@ class PestanaEscanear(ttk.Frame):
         messagebox.showerror("Vulnipedia", f"No se ha podido procesar el archivo.\n{error}", parent=self)
 
     def abrir(self) -> None:
-        ruta = filedialog.askopenfilename(parent=self, title="Abrir informe de nmap",
-                                          filetypes=(("Informe de nmap", "*.xml"), ("Todos los archivos", "*")))
+        ruta = filedialog.askopenfilename(parent=self, title="Abrir un escaneo",
+                                          filetypes=(("Escaneo de nmap o de WhatWeb", ("*.xml", "*.web.json")),
+                                                     ("Todos los archivos", "*")))
         if ruta:
             self._abrir_ruta(Path(ruta))
 
@@ -189,8 +158,8 @@ class PestanaEscanear(ttk.Frame):
         if self._barra.en_marcha or self._barra._bloqueada:
             self.ventana.estado("Espera a que termine lo que está en marcha…")
             return
-        self._lanzar(lambda: leer_archivo(archivo), lambda datos: self._mostrar(archivo, datos),
-                     "Leyendo el XML de nmap…")
+        self._lanzar(lambda: whatweb.leer_escaneo(archivo), lambda datos: self._mostrar(archivo, datos),
+                     "Leyendo el escaneo…")
 
     def exportar(self) -> None:
         informe, origen, hechos = self._informe, self._ruta, dict(self._analisis)
@@ -253,8 +222,8 @@ class PestanaEscanear(ttk.Frame):
             for p in inventario.puertos_ordenados(equipo):
                 abierto = p.estado == "open"
                 valores = ("", p.servicio or "—", _producto_y_version(p), inventario.estado_puerto(p),
-                           analisis.BUSCANDO if abierto else "", "", "")
-                fila = self._arbol.insert(padre, "end", text=f"{p.numero}/{p.protocolo}", values=valores,
+                           analisis.BUSCANDO if abierto else "", "", "", "")
+                fila = self._arbol.insert(padre, "end", text=inventario.nombre_puerto(p), values=valores,
                                           tags=() if abierto else ("otro",))
                 self._filas[fila] = (equipo, p, None)
                 self._iid_servicio[inventario.clave_servicio(equipo, p)] = fila
@@ -319,6 +288,7 @@ class PestanaEscanear(ttk.Frame):
         texto_cve = f"{len(a.resultados)} CVE" if a.resultados else a.estado
         self._arbol.set(iid, "cve", texto_cve)
         self._arbol.set(iid, "kev", str(a.explotados) if a.explotados else "")
+        self._arbol.set(iid, "msf", str(a.con_exploit) if a.con_exploit else "")
         self._arbol.set(iid, "cvss", cvss)
         self._arbol.item(iid, tags=(a.peor_gravedad,) if a.peor_gravedad else ())   # plegado: se abre al pulsar
         self._riesgos[iid] = evaluar(a)
@@ -329,7 +299,8 @@ class PestanaEscanear(ttk.Frame):
             tipo = ", ".join(f"{c} {self.servicios.wiki.nombre(c)}".strip() for c in cve.cwes[:1]) or "—"
             hija = self._arbol.insert(iid, "end", text=cve.id, tags=(cve.gravedad,) if cve.gravedad else (),
                                       values=("", gravedad_es(cve.gravedad), tipo, r.motivo or "", "",
-                                              "Sí" if cve.kev else "", f"{cve.cvss:.1f}" if cve.cvss else "—"))
+                                              "Sí" if cve.kev else "", _msf(cve),
+                                              f"{cve.cvss:.1f}" if cve.cvss else "—"))
             self._filas[hija] = (equipo, a.puerto, r)
         self._resumen.mostrar(inventario.resumen(self._informe), analisis.resumen(list(self._analisis.values())))
         aplicar_filtro(self._arbol, iid, self._riesgos.get(iid), self._posiciones, self._filtro.valor.get())
@@ -342,9 +313,10 @@ class PestanaEscanear(ttk.Frame):
         self._barra.trabajo_cancelable(None)
         hechos, aviso_kev = resultado
         cuentas = analisis.resumen(hechos)
-        total = sum(v for k, v in cuentas.items() if k != "KEV")
+        total = sum(v for k, v in cuentas.items() if k not in ("KEV", "MSF"))
         parado = " (búsqueda cancelada: faltan servicios)" if self._parar else ""
-        self._barra.ocupado(f"{total} CVE en {len(hechos)} servicios · {cuentas['KEV']} explotados{parado}. "
+        self._barra.ocupado(f"{total} CVE en {len(hechos)} servicios · {cuentas['KEV']} explotados · "
+                            f"{cuentas['MSF']} con exploit en Metasploit{parado}. "
                             f"{aviso_kev}".strip(), 100)
         self._marcar_sin_buscar()
 

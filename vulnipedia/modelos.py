@@ -71,9 +71,18 @@ class Cve:
     referencias: Tuple[Referencia, ...]
     coincidencias: Tuple[Coincidencia, ...]
     kev: bool = False
+    metasploit: Tuple[str, ...] = ()     # módulos de Metasploit que lo citan, los «exploit/…» primero
 
     def con_kev(self, kev: bool) -> "Cve":
         return replace(self, kev=kev)
+
+    def con_metasploit(self, modulos: Tuple[str, ...]) -> "Cve":
+        return replace(self, metasploit=modulos)
+
+    @property
+    def exploit_publico(self) -> bool:
+        """Hay un módulo «exploit» de Metasploit: un ataque público y listo para usar."""
+        return any(m.startswith("exploit/") for m in self.metasploit)
 
 
 _METRICAS = (("cvssMetricV40", "4.0"), ("cvssMetricV31", "3.1"), ("cvssMetricV30", "3.0"), ("cvssMetricV2", "2.0"))

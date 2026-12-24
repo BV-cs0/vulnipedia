@@ -25,6 +25,7 @@ def pintar_detalle(texto: tk.Text, resultado: Resultado, servicios: Servicios,
             dudoso = " (dudoso: compruébalo en las referencias)" if resultado.estado == DUDOSO else ""
             t.escribir(f"{resultado.motivo}{dudoso}\n")
         _pintar_kev(t, servicios, cve.id)
+        _pintar_metasploit(t, cve.metasploit)
         t.escribir("Descripción (NVD, en inglés)\n", "seccion")
         t.escribir(f"{cve.descripcion or 'Sin descripción.'}\n")
         _pintar_tipos(t, servicios, cve.cwes, ir_a_wiki)
@@ -45,6 +46,21 @@ def _pintar_kev(t: EscritorTexto, servicios: Servicios, cve_id: str) -> None:
                + (" · usado en campañas de ransomware" if ficha.ransomware else "") + "\n")
     if ficha.accion:
         t.escribir(f"Acción que pide la CISA: {ficha.accion}\n")
+
+
+def _pintar_metasploit(t: EscritorTexto, modulos: tuple) -> None:
+    if not modulos:
+        return
+    if any(m.startswith("exploit/") for m in modulos):
+        t.escribir("◆ Hay un exploit público en Metasploit para este CVE\n", "seccion", "exploit")
+        t.escribir("Un ataque ya hecho y al alcance de cualquiera: corrígelo antes que el resto.")
+        if all("/local/" in m or "/fileformat/" in m for m in modulos if m.startswith("exploit/")):
+            t.escribir(" (Es local o de archivo: necesita acceso previo o que alguien abra un archivo.)")
+        t.escribir("\n")
+    else:
+        t.escribir("◆ Metasploit tiene módulos que lo citan (sin exploit)\n", "seccion")
+    for modulo in modulos:
+        t.escribir(f"{modulo}\n", "codigo")
 
 
 def _pintar_tipos(t: EscritorTexto, servicios: Servicios, cwes: tuple,

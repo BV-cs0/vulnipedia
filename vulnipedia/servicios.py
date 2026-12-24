@@ -14,6 +14,7 @@ from .cache import Cache
 from .filtro import Objetivo, Resultado, filtrar
 from .hallazgos import Hallazgos
 from .kev import CatalogoKev, ErrorKev
+from .metasploit import CatalogoMetasploit
 from .modelos import Cve, Rama
 from .nvd import ClienteNvd
 from .rutas import carpeta_ajustes, carpeta_cache, carpeta_datos
@@ -45,9 +46,11 @@ class Busqueda:
 
 
 class Servicios:
-    def __init__(self, nvd: ClienteNvd, kev: CatalogoKev, wiki: Wiki, hallazgos: Hallazgos):
+    def __init__(self, nvd: ClienteNvd, kev: CatalogoKev, wiki: Wiki, hallazgos: Hallazgos,
+                 metasploit: Optional[CatalogoMetasploit] = None):
         self.nvd = nvd
         self.kev = kev
+        self.metasploit = metasploit if metasploit is not None else CatalogoMetasploit(buscar=False)
         self.wiki = wiki
         self.hallazgos = hallazgos
         self._cola: "queue.Queue[Callable[[], None]]" = queue.Queue()
@@ -57,7 +60,8 @@ class Servicios:
         ajustes = modulo_ajustes.leer(ruta_ajustes())
         cache = Cache(carpeta_cache())
         return cls(ClienteNvd(cache, ajustes.clave_api_nvd), CatalogoKev(cache), Wiki.cargar(),
-                   Hallazgos(carpeta_datos() / "hallazgos.db"))
+                   Hallazgos(carpeta_datos() / "hallazgos.db"),
+                   CatalogoMetasploit(carpeta_cache() / "metasploit-indice.json"))
 
     def cambiar_clave_api(self, clave: str) -> None:
         actuales = modulo_ajustes.leer(ruta_ajustes())
@@ -108,11 +112,14 @@ class Servicios:
             if refrescar or not self.kev.cargado:
                 self.kev.cargar(refrescar)
         except ErrorKev as e:
-            if not self.kev.cargado:
-                return cves, f"{e} Los CVE salen sin la marca de explotado."
-            aviso = f"{e} Se usa la que ya estaba descargada."
-        explotados = self.kev.ids_explotados()
-        return [c.con_kev(c.id in explotados) for c in cves], aviso
+            aviso = f"{e} Se usa la que ya estaba descargada." if self.kev.cargado else \
+                f"{e} Los CVE salen sin la marca de explotado."
+        explotados = self.kev.ids_explotados() if self.kev.cargado else set()
+        marcados = [self._con_metasploit(c.con_kev(c.id in explotados)) for c in cves]
+        return marcados, " ".join(a for a in (aviso, self.metasploit.aviso) if a)
+
+    def _con_metasploit(self, cve: Cve) -> Cve:
+        return cve.con_metasploit(tuple(m.nombre for m in self.metasploit.modulos(cve.id)))
 
     def marcar_kev(self, cves: List[Cve]) -> Tuple[List[Cve], str]:
         """Para el análisis de un escaneo: la lista KEV se descarga una vez y luego se reutiliza."""

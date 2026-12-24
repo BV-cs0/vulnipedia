@@ -55,6 +55,11 @@ class AnalisisServicio:
     def explotados(self) -> int:
         return sum(r.cve.kev for r in self.resultados)
 
+    @property
+    def con_exploit(self) -> int:
+        """CVE con módulo «exploit» de Metasploit (ataque público listo para usar)."""
+        return sum(r.cve.exploit_publico for r in self.resultados)
+
 
 def cpe_de_puerto(puerto: Puerto) -> Optional[Cpe]:
     """El primer CPE de aplicación («a») que da nmap para el puerto."""
@@ -125,9 +130,11 @@ class Analizador:
         version = version_de_puerto(puerto, cpe)
         nombre = puerto.producto or cpe.producto
         if not version:
+            consejo = ("WhatWeb no ha sacado la versión: prueba con «-a 3» en sus opciones o búscala a mano."
+                       if puerto.servicio == "web" else
+                       "nmap no ha sacado la versión: prueba el perfil con scripts o búscala a mano.")
             return AnalisisServicio(host.direccion, puerto, Producto(cpe, nombre, 0), "", SIN_VERSION,
-                                    mensaje="nmap no ha sacado la versión: prueba el perfil con scripts "
-                                            "o búscala a mano.")
+                                    mensaje=consejo)
         try:
             return self._consultar(host, puerto, cpe, nombre, version)
         except ErrorNvd as e:
@@ -193,4 +200,5 @@ def resumen(analisis: List[AnalisisServicio]) -> Dict[str, int]:
     for cve in vistos.values():
         cuentas[cve.gravedad if cve.gravedad in cuentas else ""] += 1
     cuentas["KEV"] = sum(c.kev for c in vistos.values())
+    cuentas["MSF"] = sum(c.exploit_publico for c in vistos.values())
     return cuentas

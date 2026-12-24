@@ -42,14 +42,14 @@ def _pintar_scripts(t: EscritorTexto, p: Puerto) -> None:
 def pintar_ficha(t: EscritorTexto, equipo: Host, p: Puerto, a: Optional[AnalisisServicio],
                  ventana: Ventana, riesgo: Optional[Riesgo] = None) -> None:
     """La ficha de un puerto: riesgo y qué hacer, servicio, versión, CVE, scripts y CPE de nmap."""
-    t.escribir(f"{p.numero}/{p.protocolo} · {p.servicio or 'Sin servicio'} · "
+    t.escribir(f"{inventario.nombre_puerto(p)} · {p.servicio or 'Sin servicio'} · "
                f"{inventario.estado_puerto(p)}\n", "subtitulo")
     if riesgo is not None:
         _pintar_riesgo(t, riesgo)
     t.escribir("Producto y versión\n", "seccion")
     t.escribir(f"{p.producto or 'Producto sin identificar'} · {p.version or 'Sin versión'}\n")
     if p.extra:
-        t.escribir(p.extra + "\n")
+        t.escribir(("En la web " if inventario.es_tecnologia(p) else "") + p.extra + "\n")
     if a is not None:
         t.escribir("CVE\n", "seccion")
         resumen = f"{len(a.resultados)} CVE, {a.explotados} explotados (KEV)" if a.resultados else a.estado
@@ -57,7 +57,7 @@ def pintar_ficha(t: EscritorTexto, equipo: Host, p: Puerto, a: Optional[Analisis
         if a.cpe is not None:
             t.escribir(f"Consultado en NVD como {a.cpe.nombre()}\n", "codigo")
     _pintar_scripts(t, p)
-    t.escribir("CPE de nmap\n", "seccion")
+    t.escribir("CPE deducido de WhatWeb\n" if inventario.es_tecnologia(p) else "CPE de nmap\n", "seccion")
     if not p.cpes:
         t.escribir("El XML no incluye ningún CPE para este puerto.\n")
     for uri in p.cpes:

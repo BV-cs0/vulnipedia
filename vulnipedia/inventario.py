@@ -18,7 +18,8 @@ NOMBRE_GRAVEDAD = {"CRITICAL": "Críticas", "HIGH": "Altas", "MEDIUM": "Medias",
 AVISO = ("Las distribuciones Linux corrigen fallos sin cambiar el número de versión (backports): "
          "confirma cada CVE antes de reportarlo.")
 ESTADOS = {"open": "Abierto", "filtered": "Filtrado", "closed": "Cerrado", "unfiltered": "Sin filtrar",
-           "open|filtered": "Abierto o filtrado", "closed|filtered": "Cerrado o filtrado"}
+           "open|filtered": "Abierto o filtrado", "closed|filtered": "Cerrado o filtrado",
+           "web": "Web (sin nmap)"}
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,8 @@ def resumen(informe: Informe) -> Resumen:
             continue
         activos += 1
         for puerto in equipo.puertos:
+            if es_tecnologia(puerto):
+                continue                       # lo que ha visto WhatWeb dentro de una web no es otro puerto
             if puerto.estado == "open":
                 abiertos += 1
             elif puerto.estado == "filtered":
@@ -53,6 +56,16 @@ def resumen(informe: Informe) -> Resumen:
             else:
                 otros += 1
     return Resumen(len(informe.hosts), activos, abiertos, filtrados, otros)
+
+
+def es_tecnologia(puerto: Puerto) -> bool:
+    """Una tecnología que WhatWeb ha visto en una web (protocolo «web:wordpress»), no un puerto de nmap."""
+    return puerto.protocolo.startswith("web:")
+
+
+def nombre_puerto(puerto: Puerto) -> str:
+    """«80/tcp» o, para lo que ha visto WhatWeb, «80/web»."""
+    return f"{puerto.numero}/{'web' if es_tecnologia(puerto) else puerto.protocolo}"
 
 
 def clave_servicio(equipo: Host, puerto: Puerto) -> Tuple[str, int, str]:
@@ -69,6 +82,8 @@ def puertos_ordenados(equipo: Host) -> List[Puerto]:
 
 
 def estado_puerto(puerto: Puerto) -> str:
+    if es_tecnologia(puerto):
+        return "visto por WhatWeb"
     return ESTADOS.get(puerto.estado, puerto.estado or "Sin datos")
 
 
@@ -92,24 +107,26 @@ def _literal(texto: str) -> str:
 def _tabla(equipo: Host, analisis: Analisis) -> List[str]:
     if not equipo.puertos:
         return ["El XML no detalla puertos para este equipo.", ""]
-    filas = ["| Puerto | Servicio | Producto | Versión | Estado | CVE | KEV |", "|---|---|---|---|---|---|---|"]
+    filas = ["| Puerto | Servicio | Producto | Versión | Estado | CVE | KEV | MSF |",
+             "|---|---|---|---|---|---|---|---|"]
     for p in puertos_ordenados(equipo):
         a = analisis.get(clave_servicio(equipo, p))
         cves = (str(len(a.resultados)) if a.resultados else a.estado) if a else "—"
         kev = str(a.explotados) if a and a.resultados else "—"
-        campos = (f"{p.numero}/{p.protocolo}", p.servicio, p.producto, p.version, estado_puerto(p), cves, kev)
+        msf = str(a.con_exploit) if a and a.resultados else "—"
+        campos = (nombre_puerto(p), p.servicio, p.producto, p.version, estado_puerto(p), cves, kev, msf)
         filas.append("| " + " | ".join(_literal(c) for c in campos) + " |")
     return filas + [""]
 
 
 def _cves_de_servicio(equipo: Host, a: AnalisisServicio, nombre_cwe: Callable[[str], str]) -> List[str]:
-    titulo = f"{a.puerto.numero}/{a.puerto.protocolo} · {a.producto.titulo if a.producto else ''} {a.version}"
-    partes = [f"### {_literal(titulo)}", "", "| KEV | CVSS | CVE | Tipo | Versiones afectadas |",
-              "|---|---|---|---|---|"]
+    titulo = f"{nombre_puerto(a.puerto)} · {a.producto.titulo if a.producto else ''} {a.version}"
+    partes = [f"### {_literal(titulo)}", "", "| KEV | CVSS | CVE | Tipo | Versiones afectadas | Metasploit |",
+              "|---|---|---|---|---|---|"]
     for r in a.resultados[:MAX_CVE_POR_SERVICIO]:
         cvss = f"{r.cve.cvss:.1f}" if r.cve.cvss is not None else "—"
         tipo = ", ".join(f"{c} {nombre_cwe(c)}".strip() for c in r.cve.cwes) or "—"
-        campos = ("Sí" if r.cve.kev else "", cvss, r.cve.id, tipo, r.motivo or "—")
+        campos = ("Sí" if r.cve.kev else "", cvss, r.cve.id, tipo, r.motivo or "—", ", ".join(r.cve.metasploit[:3]))
         partes.append("| " + " | ".join(_literal(c) if c else "" for c in campos) + " |")
     if len(a.resultados) > MAX_CVE_POR_SERVICIO:
         partes.append(f"\n…y {len(a.resultados) - MAX_CVE_POR_SERVICIO} CVE más en la aplicación.")
@@ -120,8 +137,8 @@ def _resumen_cves(analisis: Analisis) -> List[str]:
     cuentas = resumen_cves(list(analisis.values()))
     cabecera = " | ".join(NOMBRE_GRAVEDAD[g] for g in NOMBRE_GRAVEDAD)
     valores = " | ".join(str(cuentas[g]) for g in NOMBRE_GRAVEDAD)
-    return ["### CVE encontrados", "", f"| {cabecera} | Explotados (KEV) |", "|---|---|---|---|---|---|",
-            f"| {valores} | {cuentas['KEV']} |", ""]
+    return ["### CVE encontrados", "", f"| {cabecera} | Explotados (KEV) | Exploit en Metasploit |",
+            "|---|---|---|---|---|---|---|", f"| {valores} | {cuentas['KEV']} | {cuentas['MSF']} |", ""]
 
 
 def exportar_markdown(informe: Informe, analisis: Optional[Analisis] = None,

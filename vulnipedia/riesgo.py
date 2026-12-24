@@ -85,6 +85,10 @@ def _por_cve(a: AnalisisServicio) -> Tuple[str, List[str], List[str]]:
         motivos.append(f"{a.explotados} CVE se están explotando de verdad (catálogo KEV de la CISA)")
         consejos.append(f"Actualiza {nombre} cuanto antes: tiene fallos que ya se usan en ataques reales.")
         nivel = ALTA
+    elif a.con_exploit:
+        motivos.append(f"{a.con_exploit} CVE tienen exploit público en Metasploit")
+        consejos.append(f"Actualiza {nombre} cuanto antes: Metasploit tiene exploits para CVE que le afectan.")
+        nivel = ALTA
     elif a.peor_gravedad == "CRITICAL":
         motivos.append(f"CVE críticos (CVSS {a.peor_cvss:.1f})")
         nivel = ALTA
@@ -94,7 +98,9 @@ def _por_cve(a: AnalisisServicio) -> Tuple[str, List[str], List[str]]:
     else:
         motivos.append(f"{len(a.resultados)} CVE de gravedad baja")
         nivel = BAJA
-    if not a.explotados:
+    if a.explotados and a.con_exploit:
+        motivos.append(f"{a.con_exploit} con exploit público en Metasploit")
+    if not a.explotados and not a.con_exploit:
         consejos.append(f"Actualiza {nombre}: tiene {len(a.resultados)} CVE publicados.")
     corrige = version_que_corrige(a)
     if corrige:
@@ -121,6 +127,10 @@ def evaluar(a: AnalisisServicio) -> Riesgo:
     nivel, motivos, consejos = BAJA, [], []
     if a.resultados:
         nivel, motivos, consejos = _por_cve(a)
+    elif a.estado == SIN_VERSION and a.puerto.servicio == "web":
+        motivos.append("WhatWeb no ha sacado la versión")
+        consejos.append(f"Mira qué versión de {a.puerto.producto} tiene la web (o prueba WhatWeb con «-a 3») "
+                        "para saber si tiene CVE.")
     elif a.estado == SIN_VERSION:
         motivos.append("nmap no ha sacado la versión")
         consejos.append("Mira la versión en el propio equipo (o prueba el perfil Estándar, con -sC) para saber "

@@ -184,7 +184,7 @@ def progreso_de_linea(linea: str) -> Optional[Tuple[str, float]]:
     return (encontrado.group(1), float(encontrado.group(2))) if encontrado else None
 
 
-def ruta_nueva_xml(carpeta: Optional[Path] = None) -> Path:
+def ruta_nueva_xml(carpeta: Optional[Path] = None, extension: str = ".xml") -> Path:
     """Crea vacío carpeta_datos()/escaneos/AAAAMMDD-HHMMSS.xml, solo legible por la persona (0600 en Linux;
     nmap lo sobrescribe y conserva los permisos). Nunca pisa uno anterior del mismo segundo."""
     carpeta = carpeta or carpeta_datos() / "escaneos"
@@ -193,7 +193,11 @@ def ruta_nueva_xml(carpeta: Optional[Path] = None) -> Path:
         carpeta.chmod(0o700)
     base = time.strftime("%Y%m%d-%H%M%S")
     for n in range(1, 1000):
-        ruta = carpeta / (f"{base}.xml" if n == 1 else f"{base}-{n}.xml")
+        nombre = base if n == 1 else f"{base}-{n}"
+        ruta = carpeta / f"{nombre}{extension}"
+        # Un análisis solo web no puede llevarse el nombre de un XML (se tomaría por su WhatWeb), ni al revés.
+        if any((carpeta / f"{nombre}{otra}").exists() for otra in (".xml", ".web.json") if otra != extension):
+            continue
         try:
             os.close(os.open(ruta, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         except FileExistsError:
@@ -207,13 +211,20 @@ MAX_HISTORIAL = 40
 
 
 def escaneos_guardados(carpeta: Optional[Path] = None) -> List[Path]:
-    """Los XML de escaneos anteriores, del más reciente al más antiguo."""
+    """Los escaneos anteriores, del más reciente al más antiguo: los XML de nmap y los análisis solo web
+    («….web.json» sin XML al lado; los que lo tienen se abren junto con su XML)."""
     carpeta = carpeta or carpeta_datos() / "escaneos"
     try:
         archivos = [r for r in carpeta.glob("*.xml") if r.is_file() and r.stat().st_size > 0]
+        archivos += [r for r in carpeta.glob("*.web.json") if r.is_file() and r.stat().st_size > 0
+                     and not (carpeta / (r.name[:-len(".web.json")] + ".xml")).exists()]
     except OSError:
         return []
     return sorted(archivos, key=lambda r: r.name, reverse=True)[:MAX_HISTORIAL]
+
+
+_RE_TARGET = re.compile(r'"target"\s*:\s*"([^"]{1,200})"')
+_RE_URL_SEGURA = re.compile(r"^https?://[A-Za-z0-9.:\[\]/_~%-]+$")
 
 
 def objetivos_de_escaneo(ruta: Path) -> str:
@@ -223,6 +234,9 @@ def objetivos_de_escaneo(ruta: Path) -> str:
             cabecera = archivo.read(8192)
     except OSError:
         return ""
+    if Path(ruta).name.endswith(".web.json"):
+        webs = [w for w in dict.fromkeys(_RE_TARGET.findall(cabecera)) if _RE_URL_SEGURA.match(w)]
+        return ("web: " + " ".join(webs))[:80] if webs else "web"
     encontrado = _RE_ARGS.search(cabecera)
     if not encontrado:
         return ""
@@ -238,7 +252,7 @@ def objetivos_de_escaneo(ruta: Path) -> str:
 
 def nombre_de_escaneo(ruta: Path) -> str:
     """«23/12 18:01:59 · 127.0.0.1» para la lista del historial."""
-    base = ruta.stem.split("-")
+    base = ruta.name.split(".")[0].split("-")
     fecha = (f"{base[0][6:8]}/{base[0][4:6]} {base[1][:2]}:{base[1][2:4]}:{base[1][4:6]}"
              if len(base) >= 2 and len(base[0]) == 8 and len(base[1]) == 6 else ruta.stem)
     objetivos = objetivos_de_escaneo(ruta)
