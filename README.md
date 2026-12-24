@@ -41,7 +41,7 @@ sudo pacman -S tk python-pipx
 Después instala Vulnipedia:
 
 ```bash
-pipx install ./vulnipedia-0.2.0.zip   # el zip descargado, o la carpeta descomprimida
+pipx install ./vulnipedia-0.2.1.zip   # el zip descargado, o la carpeta descomprimida
 vulnipedia                           # abre la ventana
 vulnipedia --crear-acceso            # la añade al menú de aplicaciones
 ```
@@ -125,6 +125,9 @@ que lo permita.
    (actualizar a la versión que ya no tiene esos CVE, cerrar el puerto, desactivar el acceso anónimo…).
    La ficha de cada puerto lo repite, junto a lo que han comprobado los scripts de nmap (`-sC`).
 8. En el árbol tienes equipo → puerto → CVE. Al pinchar un CVE ves su ficha; con doble clic se abre en NVD.
+   **Pincha en la cabecera de una columna** para ordenar: con *MSF*, *KEV*, *EPSS*, *CVSS* o *Riesgo*
+   suben primero los CVE y puertos que más preocupan, y el equipo con el peor puerto; con un segundo clic,
+   al revés. Los puertos cerrados y los CVE ya parcheados quedan siempre al final.
    Desde un puerto, **Ver en Buscar** lleva esa versión a la pestaña Buscar.
 9. **Tu revisión:** en la ficha de cada CVE puedes marcarlo como *Revisado* (✓), *Confirmado* (!) o *Falso
    positivo* (✗, sale en gris) y escribir una nota. Se recuerda por equipo y puerto, también al volver a

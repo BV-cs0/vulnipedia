@@ -12,10 +12,11 @@ from .estilos import gravedad_es
 
 # Las columnas sirven a dos tipos de fila: el puerto (servicio, producto, estado) y cada CVE (gravedad, tipo,
 # versiones afectadas). Los títulos dicen las dos cosas.
-COLUMNAS = (("#0", "Equipo · puerto · CVE", 220), ("riesgo", "Riesgo", 64), ("servicio", "Servicio / gravedad", 150),
-            ("version", "Producto / tipo de fallo", 230), ("estado", "Estado / versiones", 140),
-            ("cve", "CVE", 96), ("kev", "KEV", 42), ("msf", "MSF", 42), ("edb", "EDB", 42), ("epss", "EPSS", 58),
-            ("cvss", "CVSS", 50))
+# Los anchos dejan sitio a la flecha ▼/▲ que sale en la cabecera al ordenar.
+COLUMNAS = (("#0", "Equipo · puerto · CVE", 220), ("riesgo", "Riesgo", 78), ("servicio", "Servicio / gravedad", 160),
+            ("version", "Producto / tipo de fallo", 230), ("estado", "Estado / versiones", 150),
+            ("cve", "CVE", 100), ("kev", "KEV", 56), ("msf", "MSF", 56), ("edb", "EDB", 56), ("epss", "EPSS", 70),
+            ("cvss", "CVSS", 66))
 CORREGIDO = "corregido"
 DESCARTADO = "descartado"
 

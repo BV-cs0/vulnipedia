@@ -19,6 +19,7 @@ from .lanzador import BarraEscaneo
 from ..riesgo import Riesgo, evaluar
 from .ficha_servicio import pintar_ficha
 from .flujo_escaneo import FlujoEscaneo
+from .orden_escaneo import OrdenEscaneo
 from .comparar_vista import ComparacionEscaneos, con_revisiones, guardar, pintar_vacio, preparar_colores_cambios
 from .riesgo_vista import (FiltroRiesgo, aplicar_filtro, pintar_recomendaciones, preparar_colores,
                            recomendaciones, vaciar_arbol)
@@ -47,7 +48,9 @@ def _producto_y_version(p: Puerto) -> str:
     return " ".join(x for x in (p.producto, p.version) if x) or "Sin identificar"
 
 
-class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
+class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, OrdenEscaneo, ttk.Frame):
+    _columnas_orden = COLUMNAS
+
     def __init__(self, padre: tk.Misc, servicios: Servicios, ventana: Ventana):
         super().__init__(padre, padding=MARGEN)
         self.servicios = servicios
@@ -60,6 +63,7 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
         self._riesgos: Dict[str, Riesgo] = {}          # fila del puerto → su riesgo
         self._posiciones: Dict[str, Tuple[str, int]] = {}   # fila del puerto → (equipo, posición), para el filtro
         self._revisiones: Dict[Clave, Revision] = {}   # (equipo, puerto, protocolo, CVE) → tu revisión
+        self._original: Dict[str, int] = {}            # fila → sitio en el que se insertó, para ordenar
         self._encadenado = False           # WhatWeb justo después de nmap
         self._tanda = 0                    # cambia con cada informe: los análisis de uno anterior se ignoran
         self._parar = False
@@ -113,7 +117,7 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
         self._arbol = ttk.Treeview(marco, columns=[c for c, _, _ in COLUMNAS[1:]], height=8,
                                    show="tree headings", selectmode="browse")
         for nombre, titulo, ancho in COLUMNAS:
-            self._arbol.heading(nombre, text=titulo, anchor="w")
+            self._arbol.heading(nombre, text=titulo, anchor="w", command=lambda n=nombre: self._ordenar(n))
             self._arbol.column(nombre, width=ancho, minwidth=50, stretch=nombre in ("#0", "version"))
         p = tema.actual()
         self._arbol.tag_configure("equipo", background=p.bloques["equipos"][0], foreground=p.acento)
@@ -195,7 +199,8 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
         self._tanda += 1                  # los análisis del informe anterior ya no pintan nada
         self._barra.trabajo_cancelable(None)
         vaciar_arbol(self._arbol, self._posiciones)
-        self._analisis, self._riesgos, self._posiciones = {}, {}, {}
+        self._analisis, self._riesgos, self._posiciones, self._original = {}, {}, {}, {}
+        self._quitar_orden()
         pintar_recomendaciones(self._consejos, [])
         pintar_vacio(self._cambios)
         datos = inventario.resumen(informe)
@@ -229,6 +234,7 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
             padre = self._arbol.insert("", "end", text=inventario.titulo_equipo(equipo), open=True,
                                        values=("", "", _contar_abiertos(equipo)), tags=("equipo",))
             self._filas[padre] = (equipo, None, None)
+            self._recordar_sitio(padre)
             yield
             for p in inventario.puertos_ordenados(equipo):
                 abierto = p.estado == "open"
@@ -237,6 +243,7 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
                 fila = self._arbol.insert(padre, "end", text=inventario.nombre_puerto(p), values=valores,
                                           tags=() if abierto else ("otro",))
                 self._filas[fila] = (equipo, p, None)
+                self._recordar_sitio(fila)
                 self._iid_servicio[inventario.clave_servicio(equipo, p)] = fila
                 self._posiciones[fila] = (padre, len(self._posiciones))
                 aplicar_filtro(self._arbol, fila, None, self._posiciones, self._filtro.valor.get())
@@ -250,6 +257,7 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
             self.after(1, self._rellenar, filas, tanda)
             return
         self._liberar()
+        self._reordenar()                             # filas llegadas tras pulsar una cabecera
         if self._filas and not self._arbol.selection():
             primera = next(iter(self._filas))
             self._arbol.selection_set(primera)
@@ -303,8 +311,10 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
         equipo = self._filas[iid][0]
         for hija, r in insertar_cves(self._arbol, iid, a, self.servicios.wiki.nombre, self._revisiones):
             self._filas[hija] = (equipo, a.puerto, r)
+            self._recordar_sitio(hija)
         self._resumen.mostrar(inventario.resumen(self._informe), analisis.resumen(list(self._analisis.values())))
         aplicar_filtro(self._arbol, iid, self._riesgos.get(iid), self._posiciones, self._filtro.valor.get())
+        self._reordenar(iid)
         if self._arbol.selection() == (iid,):
             self._seleccionado()
 
@@ -331,6 +341,7 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
     def _filtrar(self) -> None:
         for iid in self._posiciones:
             aplicar_filtro(self._arbol, iid, self._riesgos.get(iid), self._posiciones, self._filtro.valor.get())
+        self._reordenar_equipos()
         if not self._arbol.selection():          # la fila elegida se ha ocultado: su ficha ya no vale
             pintar_recomendaciones(self._detalle, [])
 
