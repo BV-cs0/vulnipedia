@@ -1,16 +1,27 @@
 # Vulnipedia
 
-![versión](https://img.shields.io/badge/versión-0.1.0-blue) ![python](https://img.shields.io/badge/python-3.9%2B-blue) ![licencia](https://img.shields.io/badge/licencia-MIT-green)
+![versión](https://img.shields.io/badge/versión-0.2.1-blue) ![python](https://img.shields.io/badge/python-3.9%2B-blue) ![licencia](https://img.shields.io/badge/licencia-MIT-green)
 
-Aplicación de escritorio para Linux (también funciona en Windows). Escribes un **producto y su versión** y te dice:
+Aplicación de escritorio para Linux (también funciona en Windows). **Escanea con nmap** (y WhatWeb para las
+webs) o escribe un **producto y su versión**, y te dice:
 
 - **qué CVE le afectan**, con su gravedad CVSS y por qué afectan («8.5.0 ≤ v < 8.5.1»);
-- **cuáles se están explotando de verdad**, según el catálogo KEV de la CISA;
+- **cuáles se están explotando de verdad** (catálogo KEV de la CISA), **cuáles tienen exploit público** en
+  Metasploit o Exploit-DB y **qué probabilidad hay de que se exploten** (EPSS);
+- **el riesgo de cada puerto** (alta, media, baja) y qué hacer para corregirlo;
+- **qué ha cambiado** desde el escaneo anterior;
 - **qué es cada tipo de fallo (CWE)**, con una wiki en español: qué es, cómo reconocerlo, un ejemplo y cómo se arregla.
 
-Además, guarda tus **hallazgos** de CTF, auditorías o bug bounty y los exporta a Markdown para tus writeups o informes.
+Pincha en cualquier columna para ordenar (por ejemplo, los CVE con exploit en Metasploit arriba), marca cada
+CVE como revisado, confirmado o falso positivo, y exporta el informe en Markdown, HTML, CSV o JSON. Además,
+guarda tus **hallazgos** de CTF, auditorías o bug bounty para tus writeups. Vulnipedia solo avisa y explica:
+no lanza exploits.
 
-![Vulnipedia: escaneo con nmap, riesgo por puerto y CVE por gravedad](docs/captura.png)
+![Vulnipedia: escaneo con nmap, riesgo por puerto y CVE ordenados por exploit de Metasploit](docs/captura.png)
+
+| Buscar un producto y su versión | Cambios entre dos escaneos | Wiki de CWE en español |
+|---|---|---|
+| ![Buscar: Drupal 8.5.0 con KEV, MSF, EDB y EPSS](docs/buscar.png) | ![Cambios: versión nueva y CVE nuevos](docs/cambios.png) | ![Wiki: ficha de CWE-22](docs/wiki.png) |
 
 ## Ejemplo
 
