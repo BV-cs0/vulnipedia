@@ -25,7 +25,7 @@ class Cache:
         try:
             with open(ruta, encoding="utf-8") as f:
                 guardado = json.load(f)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return None
         if not isinstance(guardado, dict) or guardado.get("clave") != clave:
             return None

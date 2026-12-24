@@ -19,6 +19,7 @@ class FlujoEscaneo:
     def _empieza_nmap(self, orden: List[str]) -> None:
         self._abrir.state(["disabled"])
         self._exportar.state(["disabled"])
+        self._comparar.state(["disabled"])
         self._fichas.select(1)
         self._salida.configure(state="normal")
         if not self._encadenado:                 # WhatWeb tras nmap: su salida va debajo de la de nmap

@@ -41,12 +41,20 @@ sudo pacman -S tk python-pipx
 Después instala Vulnipedia:
 
 ```bash
-pipx install https://github.com/BV-cs0/vulnipedia/archive/refs/heads/main.zip
-vulnipedia                  # abre la ventana
-vulnipedia --crear-acceso   # la añade al menú de aplicaciones
+pipx install ./vulnipedia-0.2.0.zip   # el zip descargado, o la carpeta descomprimida
+vulnipedia                           # abre la ventana
+vulnipedia --crear-acceso            # la añade al menú de aplicaciones
 ```
 
-También puedes ejecutarla sin instalar: descarga el código y lanza `python3 -m vulnipedia` desde la carpeta.
+Para actualizar a un zip más nuevo: `pipx install --force ./vulnipedia-X.Y.Z.zip`. Para quitarla: `pipx uninstall vulnipedia`.
+
+También puedes ejecutarla sin instalar: descomprime el zip y lanza `python3 -m vulnipedia` desde la carpeta.
+
+Para sacarle todo el partido en Parrot o Kali (cada una es opcional):
+
+```bash
+sudo apt install nmap whatweb exploitdb metasploit-framework
+```
 
 ## Cómo se usa
 
@@ -105,14 +113,28 @@ que lo permita.
    público sube el riesgo del puerto a *alta*: es un ataque listo para usar, así que conviene corregirlo antes.
    Vulnipedia solo avisa: no lanza msfconsole. Si tu Metasploit está en otro sitio, indica la ruta de
    `modules_metadata_base.json` con la variable `VULNIPEDIA_MSF`.
+
+   Con **Exploit-DB** instalado (`sudo apt install exploitdb`, el de `searchsploit`), la columna **EDB**
+   cuenta los exploits públicos de cada CVE, y la ficha los enlaza. Se lee en local, sin internet; si está en
+   otro sitio, indica la ruta de `files_exploits.csv` con `VULNIPEDIA_EXPLOITDB`.
+
+   La columna **EPSS** es la probabilidad de que el CVE se explote en los próximos 30 días, según
+   [FIRST](https://www.first.org/epss/). Sirve para decidir por dónde empezar: un CVE con CVSS 9,8 y EPSS del
+   0,1 % preocupa menos que uno con CVSS 7,5 y EPSS del 90 %. Un EPSS del 50 % o más sube el riesgo a *alta*.
 7. **Recomendaciones** lista los puertos de más a menos riesgo con por qué y qué hacer para corregirlo
    (actualizar a la versión que ya no tiene esos CVE, cerrar el puerto, desactivar el acceso anónimo…).
    La ficha de cada puerto lo repite, junto a lo que han comprobado los scripts de nmap (`-sC`).
 8. En el árbol tienes equipo → puerto → CVE. Al pinchar un CVE ves su ficha; con doble clic se abre en NVD.
    Desde un puerto, **Ver en Buscar** lleva esa versión a la pestaña Buscar.
-9. **Historial** guarda todos tus escaneos: elige uno para volver a verlo.
-10. **Exportar informe…** genera un informe en Markdown con los equipos, los puertos y los CVE de cada
-    servicio. Revisa la orden y las direcciones antes de compartirlo.
+9. **Tu revisión:** en la ficha de cada CVE puedes marcarlo como *Revisado* (✓), *Confirmado* (!) o *Falso
+   positivo* (✗, sale en gris) y escribir una nota. Se recuerda por equipo y puerto, también al volver a
+   abrir el escaneo o al escanear de nuevo, y sale en los informes.
+10. **Historial** guarda todos tus escaneos: elige uno para volver a verlo. Con **Comparar con…** eliges otro
+    escaneo anterior y la pestaña **Cambios** te dice qué ha cambiado: equipos y puertos nuevos o cerrados,
+    versiones distintas, CVE nuevos o resueltos y si el riesgo de cada puerto ha subido o bajado.
+11. **Exportar informe…** genera el informe en **Markdown**, **HTML** (con colores; desde el navegador se
+    puede guardar como PDF con *Imprimir*), **CSV** (para una hoja de cálculo) o **JSON**, según la
+    extensión que elijas. Revisa la orden y las direcciones antes de compartirlo.
 
 Si ya tienes un escaneo hecho con `nmap -sV -oX salida.xml …`, ábrelo con **Abrir XML…**: se analiza igual.
 Para probar sin escanear nada, abre `tests/datos/nmap_dos_hosts.xml`.
@@ -123,15 +145,20 @@ Detalles:
 - El aspecto es tipo terminal (fondo negro, letra verde). En **Ajustes → Aspecto** puedes cambiar al tema claro.
 - Los escaneos se guardan en la carpeta de datos (`~/.local/share/vulnipedia/escaneos/`), solo legibles por ti.
 - Si nmap no saca la versión de un servicio, no se le buscan CVE: prueba el perfil con scripts o búscalo a mano.
-- **Backports:** las distribuciones Linux corrigen fallos sin cambiar el número de versión (por ejemplo,
-  «OpenSSH 7.2p2 Ubuntu 4ubuntu2.10» puede tener parches que «7.2p2» no tiene). Confirma cada CVE antes de
-  reportarlo.
+- **Backports:** las distribuciones Linux corrigen fallos sin cambiar el número de versión. Cuando nmap da la
+  versión del paquete («OpenSSH 7.2p2 Ubuntu 4ubuntu2.10», «OpenSSH 7.9p1 Debian 10+deb10u2»), Vulnipedia
+  consulta en [OSV](https://osv.dev/) los avisos de seguridad de Ubuntu y Debian y aparta los CVE que ese
+  paquete ya corrige: salen en gris al final, como *parcheado*, y no cuentan para el riesgo. Si nmap no da la
+  versión del paquete (lo normal en Apache o nginx), no se puede saber: confirma cada CVE antes de reportarlo.
 
 ## De dónde salen los datos
 
 - **CVE y versiones:** la API 2.0 de [NVD](https://nvd.nist.gov/) (NIST).
 - **Vulnerabilidades explotadas:** el [catálogo KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) de la CISA.
 - **Tipos de vulnerabilidad:** [MITRE CWE](https://cwe.mitre.org/). Las fichas en español de la wiki son propias.
+- **Probabilidad de explotación:** [EPSS](https://www.first.org/epss/) de FIRST (24 horas en caché).
+- **Parches de Debian y Ubuntu:** [OSV](https://osv.dev/) (7 días en caché).
+- **Exploits públicos:** los catálogos de Metasploit y Exploit-DB que haya en tu equipo, sin internet.
 
 Las respuestas se guardan en caché (`~/.cache/vulnipedia`): los CVE y la lista KEV durante 24 horas, y los productos y sus versiones durante 7 días. Con *Actualizar datos* se vuelven a descargar.
 
@@ -146,6 +173,7 @@ Sin clave, NVD admite 5 consultas cada 30 segundos y Vulnipedia espera 6 segundo
 | Qué | Dónde |
 |---|---|
 | Hallazgos | `~/.local/share/vulnipedia/hallazgos.db` |
+| Revisiones y notas de cada CVE | `~/.local/share/vulnipedia/revisiones.db` |
 | Ajustes (clave de la API) | `~/.config/vulnipedia/ajustes.json` |
 | Caché | `~/.cache/vulnipedia/` |
 

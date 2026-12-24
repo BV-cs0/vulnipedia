@@ -78,29 +78,42 @@ def version_que_corrige(a: AnalisisServicio) -> Optional[str]:
     return None
 
 
-def _por_cve(a: AnalisisServicio) -> Tuple[str, List[str], List[str]]:
-    motivos, consejos = [], []
-    nombre = f"{a.producto.titulo if a.producto else a.puerto.producto} {a.version}".strip()
+EPSS_ALTO = 0.5          # FIRST: la mitad o más de probabilidad de que se explote en 30 días
+
+
+def _nivel_por_cve(a: AnalisisServicio, nombre: str) -> Tuple[str, List[str], List[str]]:
+    """El nivel según la señal más fuerte: KEV > exploit en Metasploit > EPSS alto > gravedad."""
+    epss = max((r.cve.epss for r in a.resultados if r.cve.epss is not None), default=None)
+    urgente = f"Actualiza {nombre} cuanto antes: "
     if a.explotados:
-        motivos.append(f"{a.explotados} CVE se están explotando de verdad (catálogo KEV de la CISA)")
-        consejos.append(f"Actualiza {nombre} cuanto antes: tiene fallos que ya se usan en ataques reales.")
-        nivel = ALTA
-    elif a.con_exploit:
-        motivos.append(f"{a.con_exploit} CVE tienen exploit público en Metasploit")
-        consejos.append(f"Actualiza {nombre} cuanto antes: Metasploit tiene exploits para CVE que le afectan.")
-        nivel = ALTA
-    elif a.peor_gravedad == "CRITICAL":
-        motivos.append(f"CVE críticos (CVSS {a.peor_cvss:.1f})")
-        nivel = ALTA
-    elif a.peor_gravedad in ("HIGH", "MEDIUM"):
-        motivos.append(f"{len(a.resultados)} CVE, el peor con CVSS {a.peor_cvss:.1f}")
-        nivel = MEDIA
-    else:
-        motivos.append(f"{len(a.resultados)} CVE de gravedad baja")
-        nivel = BAJA
+        return ALTA, [f"{a.explotados} CVE se están explotando de verdad (catálogo KEV de la CISA)"], \
+            [urgente + "tiene fallos que ya se usan en ataques reales."]
+    if a.con_exploit:
+        return ALTA, [f"{a.con_exploit} CVE tienen exploit público en Metasploit"], \
+            [urgente + "Metasploit tiene exploits para CVE que le afectan."]
+    if epss is not None and epss >= EPSS_ALTO:
+        return ALTA, [f"EPSS del {epss * 100:.0f} %: es muy probable que se explote pronto"], \
+            [urgente + "según EPSS, alguno de sus CVE se va a explotar con mucha probabilidad."]
+    grave_con_edb = any(r.cve.gravedad in ("CRITICAL", "HIGH") and r.cve.exploitdb for r in a.resultados)
+    if a.peor_gravedad == "CRITICAL" or grave_con_edb:
+        motivo = (f"CVE críticos (CVSS {a.peor_cvss:.1f})" if a.peor_gravedad == "CRITICAL" else
+                  f"CVE graves (CVSS {a.peor_cvss:.1f}) con exploit público en Exploit-DB")
+        return ALTA, [motivo], []
+    if a.peor_gravedad in ("HIGH", "MEDIUM"):
+        return MEDIA, [f"{len(a.resultados)} CVE, el peor con CVSS {a.peor_cvss:.1f}"], []
+    return BAJA, [f"{len(a.resultados)} CVE de gravedad baja"], []
+
+
+def _por_cve(a: AnalisisServicio) -> Tuple[str, List[str], List[str]]:
+    nombre = f"{a.producto.titulo if a.producto else a.puerto.producto} {a.version}".strip()
+    nivel, motivos, consejos = _nivel_por_cve(a, nombre)
     if a.explotados and a.con_exploit:
         motivos.append(f"{a.con_exploit} con exploit público en Metasploit")
-    if not a.explotados and not a.con_exploit:
+    if a.con_exploitdb and "Exploit-DB" not in " ".join(motivos):
+        motivos.append(f"{a.con_exploitdb} con exploit público en Exploit-DB")
+    if a.corregidos:
+        motivos.append(f"{len(a.corregidos)} CVE más ya parcheados por la distribución (no cuentan)")
+    if not consejos:
         consejos.append(f"Actualiza {nombre}: tiene {len(a.resultados)} CVE publicados.")
     corrige = version_que_corrige(a)
     if corrige:
@@ -144,6 +157,9 @@ def evaluar(a: AnalisisServicio) -> Riesgo:
         motivos.append("no se ha podido consultar NVD: sus CVE están sin comprobar")
         consejos.append("Vuelve a abrir el escaneo cuando NVD responda (o pon una clave de la API en Ajustes) "
                         "para saber si tiene CVE.")
+    elif a.corregidos:
+        motivos.append(f"sus {len(a.corregidos)} CVE ya los ha parcheado la distribución (según el banner)")
+        consejos.append("Comprueba con el gestor de paquetes del equipo que de verdad tiene esa versión del paquete.")
     else:
         motivos.append("sin CVE conocidos para esta versión")
     nivel_s, motivos_s, consejos_s = _por_scripts(a.puerto.scripts)

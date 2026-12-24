@@ -1,8 +1,9 @@
 """Ficha de un CVE en el panel de detalle de la pestaña «Buscar»."""
 import tkinter as tk
-from typing import Callable
+from typing import Callable, Optional
 
 from ..filtro import DUDOSO, Resultado
+from ..exploitdb import URL_EXPLOIT
 from ..servicios import Servicios
 from .estilos import EscritorTexto, abrir_enlace, gravedad_es
 
@@ -11,7 +12,9 @@ MAX_REFERENCIAS = 15
 
 
 def pintar_detalle(texto: tk.Text, resultado: Resultado, servicios: Servicios,
-                   ir_a_wiki: Callable[[str], None], guardar: Callable[[Resultado], None]) -> None:
+                   ir_a_wiki: Callable[[str], None], guardar: Callable[[Resultado], None],
+                   extra: Optional[Callable[[EscritorTexto], None]] = None) -> None:
+    """`extra` añade lo propio de quien la pinta (en Escanear, la revisión y la nota de ese puerto)."""
     cve = resultado.cve
     with EscritorTexto(texto) as t:
         t.escribir(f"{cve.id}\n", "titulo")
@@ -20,12 +23,21 @@ def pintar_detalle(texto: tk.Text, resultado: Resultado, servicios: Servicios,
         t.escribir(f"{cvss} · publicado el {cve.publicado or '—'}\n", "subtitulo")
         if cve.vector:
             t.escribir(f"{cve.vector}\n", "codigo")
+        if cve.epss is not None:
+            percentil = f" (más que el {cve.epss_percentil * 100:.0f} % de los CVE)" if cve.epss_percentil else ""
+            t.escribir("EPSS: ", "seccion")
+            t.escribir(f"{texto_porcentaje(cve.epss)} de probabilidad de que se explote en 30 días{percentil}\n")
+        if cve.backport:
+            t.escribir("✓ Parcheado por la distribución\n", "seccion")
+            t.escribir(f"El paquete {cve.backport} ya lo corrige (backport): con tu versión no debería afectar. "
+                       "Compruébalo si el equipo no está al día.\n")
         if resultado.motivo:
             t.escribir("Versiones afectadas: ", "seccion")
             dudoso = " (dudoso: compruébalo en las referencias)" if resultado.estado == DUDOSO else ""
             t.escribir(f"{resultado.motivo}{dudoso}\n")
         _pintar_kev(t, servicios, cve.id)
         _pintar_metasploit(t, cve.metasploit)
+        _pintar_exploitdb(t, servicios, cve.id, cve.exploitdb)
         t.escribir("Descripción (NVD, en inglés)\n", "seccion")
         t.escribir(f"{cve.descripcion or 'Sin descripción.'}\n")
         _pintar_tipos(t, servicios, cve.cwes, ir_a_wiki)
@@ -35,6 +47,8 @@ def pintar_detalle(texto: tk.Text, resultado: Resultado, servicios: Servicios,
         t.escribir("     ")
         t.enlace("Guardar como hallazgo", lambda: guardar(resultado))
         t.escribir("\n")
+        if extra is not None:
+            extra(t)
 
 
 def _pintar_kev(t: EscritorTexto, servicios: Servicios, cve_id: str) -> None:
@@ -61,6 +75,25 @@ def _pintar_metasploit(t: EscritorTexto, modulos: tuple) -> None:
         t.escribir("◆ Metasploit tiene módulos que lo citan (sin exploit)\n", "seccion")
     for modulo in modulos:
         t.escribir(f"{modulo}\n", "codigo")
+
+
+def texto_porcentaje(valor: float) -> str:
+    """0.973 → «97,3 %» (coma decimal, como se escribe en español)."""
+    return f"{valor * 100:.1f} %".replace(".", ",")
+
+
+def _pintar_exploitdb(t: EscritorTexto, servicios: Servicios, cve_id: str, ids: tuple) -> None:
+    if not ids:
+        return
+    t.escribir("◆ Hay exploits públicos en Exploit-DB\n", "seccion", "exploit")
+    fichas = {e.id: e for e in servicios.exploitdb.exploits(cve_id)}
+    for id_edb in ids:
+        ficha = fichas.get(id_edb)
+        t.enlace(f"EDB-{id_edb}", lambda i=id_edb: abrir_enlace(URL_EXPLOIT.format(i)))
+        if ficha is not None:
+            verificado = " · verificado" if ficha.verificado else ""
+            t.escribir(f"  {ficha.titulo} ({ficha.tipo}, {ficha.plataforma}{verificado})")
+        t.escribir("\n")
 
 
 def _pintar_tipos(t: EscritorTexto, servicios: Servicios, cwes: tuple,

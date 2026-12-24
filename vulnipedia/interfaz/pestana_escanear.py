@@ -1,4 +1,5 @@
 """Pestaña «Escanear»: lanza nmap (y WhatWeb) o abre un escaneo, y enseña los CVE por equipo, puerto y web."""
+import sqlite3
 import tkinter as tk
 from itertools import islice
 from pathlib import Path
@@ -18,15 +19,13 @@ from .lanzador import BarraEscaneo
 from ..riesgo import Riesgo, evaluar
 from .ficha_servicio import pintar_ficha
 from .flujo_escaneo import FlujoEscaneo
+from .comparar_vista import ComparacionEscaneos, con_revisiones, guardar, pintar_vacio, preparar_colores_cambios
 from .riesgo_vista import (FiltroRiesgo, aplicar_filtro, pintar_recomendaciones, preparar_colores,
                            recomendaciones, vaciar_arbol)
 from .resumen_gravedad import ResumenGravedad
+from .filas_cve import COLUMNAS, etiquetas_fila, insertar_cves, texto_fila, pedir_nota, pintar_revision, preparar_etiquetas, valores_servicio
+from ..revisiones import Clave, Revision
 
-# Las columnas sirven a dos tipos de fila: el puerto (servicio, producto, estado) y cada CVE (gravedad, tipo,
-# versiones afectadas). Los títulos dicen las dos cosas.
-COLUMNAS = (("#0", "Equipo · puerto · CVE", 220), ("riesgo", "Riesgo", 70), ("servicio", "Servicio / gravedad", 175),
-            ("version", "Producto / tipo de fallo", 250), ("estado", "Estado / versiones", 150),
-            ("cve", "CVE", 110), ("kev", "KEV", 50), ("msf", "MSF", 50), ("cvss", "CVSS", 60))
 LOTE = 200
 Fila = Tuple[Host, Optional[Puerto], Optional[Resultado]]
 
@@ -44,15 +43,11 @@ def _contar_abiertos(equipo: Host) -> str:
     return "1 puerto abierto" if cuantos == 1 else f"{cuantos} puertos abiertos"
 
 
-def _msf(cve) -> str:
-    return "Sí" if cve.exploit_publico else ("aux" if cve.metasploit else "")   # aux: módulo sin exploit
-
-
 def _producto_y_version(p: Puerto) -> str:
     return " ".join(x for x in (p.producto, p.version) if x) or "Sin identificar"
 
 
-class PestanaEscanear(FlujoEscaneo, ttk.Frame):
+class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, ttk.Frame):
     def __init__(self, padre: tk.Misc, servicios: Servicios, ventana: Ventana):
         super().__init__(padre, padding=MARGEN)
         self.servicios = servicios
@@ -64,6 +59,7 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         self._analisis: inventario.Analisis = {}
         self._riesgos: Dict[str, Riesgo] = {}          # fila del puerto → su riesgo
         self._posiciones: Dict[str, Tuple[str, int]] = {}   # fila del puerto → (equipo, posición), para el filtro
+        self._revisiones: Dict[Clave, Revision] = {}   # (equipo, puerto, protocolo, CVE) → tu revisión
         self._encadenado = False           # WhatWeb justo después de nmap
         self._tanda = 0                    # cambia con cada informe: los análisis de uno anterior se ignoran
         self._parar = False
@@ -80,6 +76,9 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         self._exportar = ttk.Button(self._barra.acciones, text="Exportar informe…", command=self.exportar,
                                     state="disabled")
         self._exportar.pack(side="left", padx=(4, 0))
+        self._comparar = ttk.Button(self._barra.acciones, text="Comparar con…", command=self.comparar_con,
+                                    state="disabled")
+        self._comparar.pack(side="left", padx=(4, 0))
         self._resumen = ResumenGravedad(self)
         self._resumen.pack(fill="x", pady=(MARGEN, 0))
         aviso = ttk.Label(self, text=inventario.AVISO, style="Tenue.TLabel")
@@ -95,6 +94,9 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         self._detalle = _texto(self._fichas, "Detalle")
         self._salida = _texto(self._fichas, "Salida de nmap")
         self._consejos = _texto(self._fichas, "Recomendaciones")
+        self._cambios = _texto(self._fichas, "Cambios")
+        preparar_colores_cambios(self._cambios)
+        pintar_vacio(self._cambios)
         preparar_colores(self._consejos)
         preparar_colores(self._detalle)
         pintar_recomendaciones(self._consejos, [])
@@ -117,6 +119,7 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         self._arbol.tag_configure("equipo", background=p.bloques["equipos"][0], foreground=p.acento)
         self._arbol.tag_configure("otro", foreground=p.tenue)
         tema.colorear_gravedad(self._arbol)
+        preparar_etiquetas(self._arbol)
         barra = ttk.Scrollbar(marco, orient="vertical", command=self._arbol.yview)
         self._arbol.configure(yscrollcommand=barra.set)
         barra.pack(side="right", fill="y")
@@ -131,6 +134,7 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
                 al_fallar: Optional[Callable[[Exception], None]] = None) -> None:
         self._abrir.state(["disabled"])
         self._exportar.state(["disabled"])
+        self._comparar.state(["disabled"])
         self._barra.bloquear(True)
         self._barra.ocupado(fase)
         self.servicios.en_segundo_plano(tarea, al_acabar, al_fallar or self._fallo)
@@ -140,7 +144,9 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         self._barra.bloquear(False)
         libre = not self._barra.en_marcha
         self._abrir.state(["!disabled"] if libre else ["disabled"])
-        self._exportar.state(["!disabled"] if libre and self._informe is not None else ["disabled"])
+        listo = ["!disabled"] if libre and self._informe is not None else ["disabled"]
+        self._exportar.state(listo)
+        self._comparar.state(listo)
 
     def _fallo(self, error: Exception) -> None:
         self._liberar()
@@ -162,11 +168,14 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
                      "Leyendo el escaneo…")
 
     def exportar(self) -> None:
-        informe, origen, hechos = self._informe, self._ruta, dict(self._analisis)
+        informe, origen = self._informe, self._ruta
+        hechos = con_revisiones(self._analisis, self._revisiones)
         if informe is None or origen is None:
             return
-        ruta = filedialog.asksaveasfilename(parent=self, title="Exportar informe", defaultextension=".md",
-                                            initialfile=origen.stem + ".md", filetypes=(("Markdown", "*.md"),))
+        ruta = filedialog.asksaveasfilename(
+            parent=self, title="Exportar informe", defaultextension=".md", initialfile=origen.stem + ".md",
+            filetypes=(("Markdown", "*.md"), ("HTML (se puede imprimir a PDF)", "*.html"), ("CSV", "*.csv"),
+                       ("JSON", "*.json")))
         if not ruta:
             return
 
@@ -176,8 +185,8 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
             self.ventana.estado(f"Informe guardado en {ruta}")
 
         nombre_cwe = self.servicios.wiki.nombre
-        self._lanzar(lambda: inventario.guardar_informe(informe, origen, Path(ruta), hechos, nombre_cwe),
-                     guardado, "Guardando el informe…")
+        self._lanzar(lambda: guardar(informe, origen, Path(ruta), hechos, nombre_cwe), guardado,
+                     "Guardando el informe…")
 
     # ---------- equipos y puertos ----------
 
@@ -188,10 +197,12 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         vaciar_arbol(self._arbol, self._posiciones)
         self._analisis, self._riesgos, self._posiciones = {}, {}, {}
         pintar_recomendaciones(self._consejos, [])
+        pintar_vacio(self._cambios)
         datos = inventario.resumen(informe)
         self._resumen.mostrar(datos, None)
         self._filas.clear()
         self._iid_servicio.clear()
+        self._revisiones = self.servicios.revisiones_de(h.direccion for h in informe.hosts)
         with EscritorTexto(self._detalle) as t:
             t.escribir(datos.contador + "\n", "titulo")
             t.escribir(f"{ruta.name} · {informe.inicio or 'sin fecha'}\n", "subtitulo")
@@ -222,7 +233,7 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
             for p in inventario.puertos_ordenados(equipo):
                 abierto = p.estado == "open"
                 valores = ("", p.servicio or "—", _producto_y_version(p), inventario.estado_puerto(p),
-                           analisis.BUSCANDO if abierto else "", "", "", "")
+                           analisis.BUSCANDO if abierto else "", "", "", "", "", "")
                 fila = self._arbol.insert(padre, "end", text=inventario.nombre_puerto(p), values=valores,
                                           tags=() if abierto else ("otro",))
                 self._filas[fila] = (equipo, p, None)
@@ -258,7 +269,7 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
 
         def tarea() -> Tuple[List[AnalisisServicio], str]:
             return analisis.analizar(
-                informe, self.servicios.nvd, self.servicios.marcar_kev,
+                informe, self.servicios.nvd, self.servicios.marcar_kev, backports=self.servicios.marcar_backports,
                 progreso=lambda m: avisar(lambda: self._progreso(tanda, m)),
                 cancelado=lambda: self._parar or tanda != self._tanda,
                 al_servicio=lambda a: avisar(lambda: self._servicio_listo(tanda, a)))
@@ -284,23 +295,13 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         if tanda != self._tanda or iid is None:
             return
         self._analisis[(a.host, a.puerto.numero, a.puerto.protocolo)] = a
-        cvss = f"{a.peor_cvss:.1f}" if a.peor_cvss is not None else ""
-        texto_cve = f"{len(a.resultados)} CVE" if a.resultados else a.estado
-        self._arbol.set(iid, "cve", texto_cve)
-        self._arbol.set(iid, "kev", str(a.explotados) if a.explotados else "")
-        self._arbol.set(iid, "msf", str(a.con_exploit) if a.con_exploit else "")
-        self._arbol.set(iid, "cvss", cvss)
+        for columna, valor in valores_servicio(a).items():
+            self._arbol.set(iid, columna, valor)
         self._arbol.item(iid, tags=(a.peor_gravedad,) if a.peor_gravedad else ())   # plegado: se abre al pulsar
         self._riesgos[iid] = evaluar(a)
         self._arbol.set(iid, "riesgo", self._riesgos[iid].nivel.upper())
         equipo = self._filas[iid][0]
-        for r in a.resultados:
-            cve = r.cve
-            tipo = ", ".join(f"{c} {self.servicios.wiki.nombre(c)}".strip() for c in cve.cwes[:1]) or "—"
-            hija = self._arbol.insert(iid, "end", text=cve.id, tags=(cve.gravedad,) if cve.gravedad else (),
-                                      values=("", gravedad_es(cve.gravedad), tipo, r.motivo or "", "",
-                                              "Sí" if cve.kev else "", _msf(cve),
-                                              f"{cve.cvss:.1f}" if cve.cvss else "—"))
+        for hija, r in insertar_cves(self._arbol, iid, a, self.servicios.wiki.nombre, self._revisiones):
             self._filas[hija] = (equipo, a.puerto, r)
         self._resumen.mostrar(inventario.resumen(self._informe), analisis.resumen(list(self._analisis.values())))
         aplicar_filtro(self._arbol, iid, self._riesgos.get(iid), self._posiciones, self._filtro.valor.get())
@@ -313,10 +314,10 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         self._barra.trabajo_cancelable(None)
         hechos, aviso_kev = resultado
         cuentas = analisis.resumen(hechos)
-        total = sum(v for k, v in cuentas.items() if k not in ("KEV", "MSF"))
+        total = sum(v for k, v in cuentas.items() if k not in ("KEV", "MSF", "EDB"))
         parado = " (búsqueda cancelada: faltan servicios)" if self._parar else ""
         self._barra.ocupado(f"{total} CVE en {len(hechos)} servicios · {cuentas['KEV']} explotados · "
-                            f"{cuentas['MSF']} con exploit en Metasploit{parado}. "
+                            f"{cuentas['MSF']} con exploit en Metasploit · {cuentas['EDB']} en Exploit-DB{parado}. "
                             f"{aviso_kev}".strip(), 100)
         self._marcar_sin_buscar()
 
@@ -348,8 +349,12 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
         equipo, puerto, resultado = self._filas[seleccion[0]]
         self._fichas.select(0)
         if resultado is not None and puerto is not None:
+            clave = (equipo.direccion, puerto.numero, puerto.protocolo, resultado.cve.id)
             pintar_detalle(self._detalle, resultado, self.servicios, self.ventana.ir_a_wiki,
-                           lambda r: self._guardar(equipo, puerto, r))
+                           lambda r: self._guardar(equipo, puerto, r),
+                           lambda t: pintar_revision(t, self._revisiones.get(clave),
+                                                     lambda e: self._revisar(seleccion[0], clave, estado=e),
+                                                     lambda: self._revisar(seleccion[0], clave, nota=True)))
             return
         with EscritorTexto(self._detalle) as t:
             t.escribir(inventario.titulo_equipo(equipo) + "\n", "titulo")
@@ -360,6 +365,32 @@ class PestanaEscanear(FlujoEscaneo, ttk.Frame):
                 return
             pintar_ficha(t, equipo, puerto, self._analisis.get(inventario.clave_servicio(equipo, puerto)),
                          self.ventana, self._riesgos.get(seleccion[0]))
+
+    def _revisar(self, iid: str, clave: Clave, estado: Optional[str] = None, nota: bool = False) -> None:
+        """Cambia el estado o la nota de un CVE en un puerto, lo guarda y repinta su fila y su ficha."""
+        if self.servicios.revisiones is None:
+            messagebox.showerror("Vulnipedia", "La base de revisiones no se ha podido abrir.", parent=self)
+            return
+        actual = self._revisiones.get(clave)
+        texto = actual.nota if actual else ""
+        if nota:
+            nuevo = pedir_nota(self, texto)
+            if nuevo is None:
+                return
+            texto = nuevo
+        try:
+            guardada = self.servicios.revisiones.guardar(*clave, estado if estado is not None else
+                                                         (actual.estado if actual else ""), texto)
+        except (ValueError, OSError, sqlite3.Error) as e:
+            messagebox.showerror("Vulnipedia", f"No se ha podido guardar la revisión: {e}", parent=self)
+            return
+        self._revisiones = {k: v for k, v in self._revisiones.items() if k != clave}
+        if guardada is not None:
+            self._revisiones[clave] = guardada
+        resultado = self._filas[iid][2]
+        self._arbol.item(iid, text=texto_fila(resultado.cve, guardada),
+                         tags=etiquetas_fila(resultado, guardada, bool(resultado.cve.backport)))
+        self._seleccionado()
 
     def _guardar(self, equipo: Host, puerto: Puerto, r: Resultado) -> None:
         cve = r.cve

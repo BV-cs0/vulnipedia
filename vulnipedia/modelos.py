@@ -72,12 +72,25 @@ class Cve:
     coincidencias: Tuple[Coincidencia, ...]
     kev: bool = False
     metasploit: Tuple[str, ...] = ()     # módulos de Metasploit que lo citan, los «exploit/…» primero
+    exploitdb: Tuple[str, ...] = ()      # ids de Exploit-DB (searchsploit), los verificados primero
+    epss: Optional[float] = None         # probabilidad de explotación en 30 días (FIRST), de 0 a 1
+    epss_percentil: Optional[float] = None
+    backport: str = ""                   # versión del paquete Debian/Ubuntu que ya lo corrige
 
     def con_kev(self, kev: bool) -> "Cve":
         return replace(self, kev=kev)
 
     def con_metasploit(self, modulos: Tuple[str, ...]) -> "Cve":
         return replace(self, metasploit=modulos)
+
+    def con_exploitdb(self, ids: Tuple[str, ...]) -> "Cve":
+        return replace(self, exploitdb=ids)
+
+    def con_epss(self, probabilidad: Optional[float], percentil: Optional[float]) -> "Cve":
+        return replace(self, epss=probabilidad, epss_percentil=percentil)
+
+    def con_backport(self, version: str) -> "Cve":
+        return replace(self, backport=version)
 
     @property
     def exploit_publico(self) -> bool:

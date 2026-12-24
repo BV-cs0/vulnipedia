@@ -57,6 +57,6 @@ class ResumenGravedad(tk.Canvas):
             numero = cuentas.get(clave, 0)
             self._caja(x, x + resto * 0.17, f"{numero}\n{nombre}", clave, numero)
             x += resto * 0.17
-        explotados, con_exploit = cuentas.get("KEV", 0), cuentas.get("MSF", 0)
-        self._caja(x, ancho, f"▲ {explotados} explotados (KEV)\n◆ {con_exploit} con exploit (Metasploit)", "KEV",
-                   explotados + con_exploit)
+        explotados, con_exploit, edb = cuentas.get("KEV", 0), cuentas.get("MSF", 0), cuentas.get("EDB", 0)
+        self._caja(x, ancho, f"▲ {explotados} explotados (KEV)\n◆ {con_exploit} Metasploit · {edb} Exploit-DB", "KEV",
+                   explotados + con_exploit + edb)

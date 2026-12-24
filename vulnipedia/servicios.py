@@ -4,18 +4,24 @@ tkinter no se puede tocar desde otros hilos: las tareas van en hilos aparte y de
 cola que la ventana revisa cada 100 ms (`atender`).
 """
 import queue
+import sqlite3
 import threading
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from . import ajustes as modulo_ajustes
 from .cache import Cache
 from .filtro import Objetivo, Resultado, filtrar
 from .hallazgos import Hallazgos
 from .kev import CatalogoKev, ErrorKev
+from .backports import Backports, paquete_de_nmap
+from .epss import FuenteEpss
+from .exploitdb import CatalogoExploitDb
 from .metasploit import CatalogoMetasploit
 from .modelos import Cve, Rama
+from .nmap_xml import Puerto
+from .revisiones import Clave, Revision, Revisiones
 from .nvd import ClienteNvd
 from .rutas import carpeta_ajustes, carpeta_cache, carpeta_datos
 from .wiki import Wiki
@@ -45,12 +51,27 @@ class Busqueda:
         return filtrar(self.cves, self.objetivo, mostrar_dudosos, solo_kev, cwe)
 
 
+def _abrir_revisiones(ruta: Path) -> Optional[Revisiones]:
+    """Si la base de revisiones está dañada o bloqueada, la app abre igual (sin poder marcar CVE)."""
+    try:
+        return Revisiones(ruta)
+    except (OSError, sqlite3.Error):
+        return None
+
+
 class Servicios:
     def __init__(self, nvd: ClienteNvd, kev: CatalogoKev, wiki: Wiki, hallazgos: Hallazgos,
-                 metasploit: Optional[CatalogoMetasploit] = None):
+                 metasploit: Optional[CatalogoMetasploit] = None, exploitdb: Optional[CatalogoExploitDb] = None,
+                 epss: Optional[FuenteEpss] = None, backports: Optional[Backports] = None,
+                 revisiones: Optional[Revisiones] = None):
+        """Los catálogos opcionales que falten no marcan nada (así las pruebas no tocan la red ni el disco)."""
         self.nvd = nvd
         self.kev = kev
         self.metasploit = metasploit if metasploit is not None else CatalogoMetasploit(buscar=False)
+        self.exploitdb = exploitdb if exploitdb is not None else CatalogoExploitDb(buscar=False)
+        self.epss = epss
+        self.backports = backports
+        self.revisiones = revisiones
         self.wiki = wiki
         self.hallazgos = hallazgos
         self._cola: "queue.Queue[Callable[[], None]]" = queue.Queue()
@@ -61,7 +82,9 @@ class Servicios:
         cache = Cache(carpeta_cache())
         return cls(ClienteNvd(cache, ajustes.clave_api_nvd), CatalogoKev(cache), Wiki.cargar(),
                    Hallazgos(carpeta_datos() / "hallazgos.db"),
-                   CatalogoMetasploit(carpeta_cache() / "metasploit-indice.json"))
+                   CatalogoMetasploit(carpeta_cache() / "metasploit-indice.json"),
+                   CatalogoExploitDb(carpeta_cache() / "exploitdb-indice.json"), FuenteEpss(cache), Backports(cache),
+                   _abrir_revisiones(carpeta_datos() / "revisiones.db"))
 
     def cambiar_clave_api(self, clave: str) -> None:
         actuales = modulo_ajustes.leer(ruta_ajustes())
@@ -115,11 +138,38 @@ class Servicios:
             aviso = f"{e} Se usa la que ya estaba descargada." if self.kev.cargado else \
                 f"{e} Los CVE salen sin la marca de explotado."
         explotados = self.kev.ids_explotados() if self.kev.cargado else set()
-        marcados = [self._con_metasploit(c.con_kev(c.id in explotados)) for c in cves]
-        return marcados, " ".join(a for a in (aviso, self.metasploit.aviso) if a)
+        marcados = [self._con_catalogos(c.con_kev(c.id in explotados)) for c in cves]
+        marcados, aviso_epss = self._con_epss(marcados)
+        avisos = (aviso, self.metasploit.aviso, self.exploitdb.aviso, aviso_epss)
+        return marcados, " ".join(dict.fromkeys(a for a in avisos if a))
 
-    def _con_metasploit(self, cve: Cve) -> Cve:
-        return cve.con_metasploit(tuple(m.nombre for m in self.metasploit.modulos(cve.id)))
+    def _con_catalogos(self, cve: Cve) -> Cve:
+        """Metasploit y Exploit-DB, leídos de los catálogos que hay en el propio equipo."""
+        modulos = tuple(m.nombre for m in self.metasploit.modulos(cve.id))
+        return cve.con_metasploit(modulos).con_exploitdb(tuple(e.id for e in self.exploitdb.exploits(cve.id)))
+
+    def _con_epss(self, cves: List[Cve]) -> Tuple[List[Cve], str]:
+        if self.epss is None or not cves:
+            return cves, ""
+        puntuaciones, aviso = self.epss.puntuaciones([c.id for c in cves])
+        marcados = [c.con_epss(puntuaciones[c.id].probabilidad, puntuaciones[c.id].percentil)
+                    if c.id in puntuaciones else c for c in cves]
+        return marcados, aviso
+
+    def marcar_backports(self, puerto: Puerto, cve_ids: List[str]) -> Tuple[Dict[str, str], str]:
+        """Qué CVE ya corrige el paquete de Debian/Ubuntu que dice nmap («7.2p2 Ubuntu 4ubuntu2.10»)."""
+        paquete = paquete_de_nmap(puerto.producto, puerto.version)
+        if self.backports is None or paquete is None:
+            return {}, ""
+        return self.backports.corregidos(paquete, cve_ids)
+
+    def revisiones_de(self, hosts: Iterable[str]) -> Dict[Clave, Revision]:
+        if self.revisiones is None:
+            return {}
+        try:
+            return self.revisiones.de_equipos(list(hosts))
+        except (OSError, ValueError, sqlite3.Error):
+            return {}                 # sin la base de revisiones, el escaneo se ve igual (sin marcas)
 
     def marcar_kev(self, cves: List[Cve]) -> Tuple[List[Cve], str]:
         """Para el análisis de un escaneo: la lista KEV se descarga una vez y luego se reutiliza."""

@@ -22,6 +22,8 @@ GRAVEDADES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "")
 MAX_SERVICIOS = 300          # más servicios serían horas de consultas a NVD sin clave
 _VERSION_IMPRECISA = re.compile(r" - |\bor (?:later|earlier|newer|older)\b|\.x\b", re.IGNORECASE)
 MarcarKev = Callable[[List[Cve]], Tuple[List[Cve], str]]
+# (puerto, CVE) → ({cve: versión del paquete que lo corrige}, aviso): parches de Debian/Ubuntu (backports).
+MarcarBackports = Callable[[Puerto, List[str]], Tuple[Dict[str, str], str]]
 
 
 class FuenteNvd(Protocol):
@@ -40,6 +42,7 @@ class AnalisisServicio:
     resultados: Tuple[Resultado, ...] = ()
     mensaje: str = ""
     cpe: Optional[Cpe] = None           # la entrada del diccionario de NVD que se ha consultado
+    corregidos: Tuple[Resultado, ...] = ()   # afectan a la versión, pero la distribución ya los parcheó
 
     @property
     def peor_cvss(self) -> Optional[float]:
@@ -59,6 +62,11 @@ class AnalisisServicio:
     def con_exploit(self) -> int:
         """CVE con módulo «exploit» de Metasploit (ataque público listo para usar)."""
         return sum(r.cve.exploit_publico for r in self.resultados)
+
+    @property
+    def con_exploitdb(self) -> int:
+        """CVE con exploit público en Exploit-DB."""
+        return sum(bool(r.cve.exploitdb) for r in self.resultados)
 
 
 def cpe_de_puerto(puerto: Puerto) -> Optional[Cpe]:
@@ -91,10 +99,12 @@ def elegir_entrada(version: str, versiones: List[Cpe]) -> Optional[Cpe]:
 class Analizador:
     """Recuerda lo ya consultado: si diez equipos tienen el mismo OpenSSH, NVD se consulta una vez."""
 
-    def __init__(self, nvd: FuenteNvd, marcar_kev: MarcarKev):
+    def __init__(self, nvd: FuenteNvd, marcar_kev: MarcarKev, backports: Optional[MarcarBackports] = None):
         self.nvd = nvd
         self.marcar_kev = marcar_kev
+        self.backports = backports
         self.aviso_kev = ""
+        self._parches: Dict[Tuple[str, str, str], Dict[str, str]] = {}
         self._productos: Dict[str, Optional[Tuple[Producto, List[Cpe], str]]] = {}
         self._cves: Dict[Tuple[str, str], Tuple[Cpe, Tuple[Resultado, ...]]] = {}
 
@@ -153,11 +163,34 @@ class Analizador:
                 return AnalisisServicio(host.direccion, puerto, producto, version, NO_EN_NVD,
                                         mensaje=f"La versión {version} no está en el diccionario de NVD.")
             cves, aviso = self.marcar_kev(self.nvd.cves_de_version(entrada))
-            self.aviso_kev = aviso or self.aviso_kev
+            self._avisar(aviso)
             self._cves[clave] = (entrada, tuple(filtrar(cves, entrada)))
-        entrada, resultados = self._cves[clave]
+        entrada, todos = self._cves[clave]
+        resultados, corregidos = self._separar_parcheados(puerto, todos)
         estado = CON_CVE if resultados else SIN_CVE
-        return AnalisisServicio(host.direccion, puerto, producto, version, estado, resultados, nota, entrada)
+        return AnalisisServicio(host.direccion, puerto, producto, version, estado, resultados, nota, entrada,
+                                corregidos)
+
+    def _avisar(self, aviso: str) -> None:
+        """Junta los avisos (KEV, EPSS, OSV…) sin repetirlos, para que uno no tape a otro."""
+        if aviso and aviso not in self.aviso_kev:
+            self.aviso_kev = f"{self.aviso_kev} {aviso}".strip()
+
+    def _separar_parcheados(self, puerto: Puerto, resultados: Tuple[Resultado, ...]
+                            ) -> Tuple[Tuple[Resultado, ...], Tuple[Resultado, ...]]:
+        """Los que siguen abiertos y los que el paquete de la distribución ya corrige («7.2p2 Ubuntu 4ubuntu2.10»)."""
+        if self.backports is None or not resultados:
+            return resultados, ()
+        clave = (puerto.producto.lower(), puerto.version, ",".join(r.cve.id for r in resultados))
+        if clave not in self._parches:
+            parches, aviso = self.backports(puerto, [r.cve.id for r in resultados])
+            self._parches[clave] = parches
+            self._avisar(aviso)
+        parches = self._parches[clave]
+        abiertos = tuple(r for r in resultados if r.cve.id not in parches)
+        cerrados = tuple(replace(r, cve=r.cve.con_backport(parches[r.cve.id])) for r in resultados
+                         if r.cve.id in parches)
+        return abiertos, cerrados
 
 
 def servicios_abiertos(informe: Informe) -> List[Tuple[Host, Puerto]]:
@@ -167,9 +200,10 @@ def servicios_abiertos(informe: Informe) -> List[Tuple[Host, Puerto]]:
 def analizar(informe: Informe, nvd: FuenteNvd, marcar_kev: MarcarKev,
              progreso: Optional[Callable[[str], None]] = None,
              cancelado: Callable[[], bool] = lambda: False,
-             al_servicio: Optional[Callable[[AnalisisServicio], None]] = None) -> Tuple[List[AnalisisServicio], str]:
+             al_servicio: Optional[Callable[[AnalisisServicio], None]] = None,
+             backports: Optional[MarcarBackports] = None) -> Tuple[List[AnalisisServicio], str]:
     """Analiza cada puerto abierto. Devuelve los análisis y los avisos (KEV, recorte; vacío si todo fue bien)."""
-    analizador = Analizador(nvd, marcar_kev)
+    analizador = Analizador(nvd, marcar_kev, backports)
     pendientes = servicios_abiertos(informe)
     recorte = ""
     if len(pendientes) > MAX_SERVICIOS:
@@ -201,4 +235,5 @@ def resumen(analisis: List[AnalisisServicio]) -> Dict[str, int]:
         cuentas[cve.gravedad if cve.gravedad in cuentas else ""] += 1
     cuentas["KEV"] = sum(c.kev for c in vistos.values())
     cuentas["MSF"] = sum(c.exploit_publico for c in vistos.values())
+    cuentas["EDB"] = sum(bool(c.exploitdb) for c in vistos.values())
     return cuentas

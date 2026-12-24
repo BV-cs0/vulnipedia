@@ -140,7 +140,7 @@ class PruebasAnalisis(unittest.TestCase):
 
     def test_resumen_cuenta_cve_distintos(self):
         cuentas = analisis.resumen(analizar(INFORME, NvdFalso(), marcar_kev)[0])
-        self.assertEqual(cuentas, {"CRITICAL": 2, "HIGH": 1, "MEDIUM": 1, "LOW": 0, "": 0, "KEV": 2,
+        self.assertEqual(cuentas, {"CRITICAL": 2, "HIGH": 1, "MEDIUM": 1, "LOW": 0, "": 0, "KEV": 2, "EDB": 0,
                                    "MSF": 0})
 
     def test_markdown_con_cve(self):
