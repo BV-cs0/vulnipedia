@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vulnipedia"
-version = "0.2.1"
-description = "Busca los CVE que afectan a un producto y versión, marca los explotados (CISA KEV) y explica cada tipo de fallo (CWE) en español"
+version = "0.3.0"
+description = "Consulta CVE en línea o sin conexión, analiza inventarios y genera informes PDF de auditoría desde la ventana o la terminal"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"

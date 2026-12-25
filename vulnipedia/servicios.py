@@ -8,10 +8,12 @@ import sqlite3
 import threading
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union
 
 from . import ajustes as modulo_ajustes
 from .cache import Cache
+from .base_local import BaseLocal
+from .fuente_nvd import FuenteNvd
 from .filtro import Objetivo, Resultado, filtrar
 from .hallazgos import Hallazgos
 from .kev import CatalogoKev, ErrorKev
@@ -60,12 +62,13 @@ def _abrir_revisiones(ruta: Path) -> Optional[Revisiones]:
 
 
 class Servicios:
-    def __init__(self, nvd: ClienteNvd, kev: CatalogoKev, wiki: Wiki, hallazgos: Hallazgos,
+    def __init__(self, nvd: Union[ClienteNvd, FuenteNvd], kev: CatalogoKev, wiki: Wiki, hallazgos: Hallazgos,
                  metasploit: Optional[CatalogoMetasploit] = None, exploitdb: Optional[CatalogoExploitDb] = None,
                  epss: Optional[FuenteEpss] = None, backports: Optional[Backports] = None,
                  revisiones: Optional[Revisiones] = None):
         """Los catálogos opcionales que falten no marcan nada (así las pruebas no tocan la red ni el disco)."""
         self.nvd = nvd
+        self.base_local = nvd.local if isinstance(nvd, FuenteNvd) else None
         self.kev = kev
         self.metasploit = metasploit if metasploit is not None else CatalogoMetasploit(buscar=False)
         self.exploitdb = exploitdb if exploitdb is not None else CatalogoExploitDb(buscar=False)
@@ -80,11 +83,23 @@ class Servicios:
     def por_defecto(cls) -> "Servicios":
         ajustes = modulo_ajustes.leer(ruta_ajustes())
         cache = Cache(carpeta_cache())
-        return cls(ClienteNvd(cache, ajustes.clave_api_nvd), CatalogoKev(cache), Wiki.cargar(),
-                   Hallazgos(carpeta_datos() / "hallazgos.db"),
-                   CatalogoMetasploit(carpeta_cache() / "metasploit-indice.json"),
-                   CatalogoExploitDb(carpeta_cache() / "exploitdb-indice.json"), FuenteEpss(cache), Backports(cache),
-                   _abrir_revisiones(carpeta_datos() / "revisiones.db"))
+        base = BaseLocal(carpeta_datos() / "nvd-local.db")
+        fuente = FuenteNvd(ClienteNvd(cache, ajustes.clave_api_nvd), base, ajustes.modo_nvd)
+        servicios = cls(fuente, CatalogoKev(cache, sin_conexion=lambda: servicios.nvd.modo == "sin_conexion"),
+                        Wiki.cargar(), Hallazgos(carpeta_datos() / "hallazgos.db"),
+                        CatalogoMetasploit(carpeta_cache() / "metasploit-indice.json"),
+                        CatalogoExploitDb(carpeta_cache() / "exploitdb-indice.json"),
+                        FuenteEpss(cache, base=base, usar_local=lambda: servicios.nvd.usa_local),
+                        Backports(cache, sin_conexion=lambda: servicios.nvd.modo == "sin_conexion"),
+                        _abrir_revisiones(carpeta_datos() / "revisiones.db"))
+        return servicios
+
+    def cambiar_modo(self, modo: str) -> None:
+        fuente = self.nvd if isinstance(self.nvd, FuenteNvd) else FuenteNvd(self.nvd, self.base_local)
+        nueva = fuente.con_modo(modo)
+        actuales = modulo_ajustes.leer(ruta_ajustes())
+        modulo_ajustes.guardar(ruta_ajustes(), replace(actuales, modo_nvd=modo))
+        self.nvd = nueva
 
     def cambiar_clave_api(self, clave: str) -> None:
         actuales = modulo_ajustes.leer(ruta_ajustes())
@@ -137,6 +152,9 @@ class Servicios:
         except ErrorKev as e:
             aviso = f"{e} Se usa la que ya estaba descargada." if self.kev.cargado else \
                 f"{e} Los CVE salen sin la marca de explotado."
+        aviso_kev = getattr(self.kev, "aviso", "")
+        if isinstance(aviso_kev, str) and aviso_kev:
+            aviso = aviso_kev        # «Sin conexión: se usa la lista KEV descargada el …»
         explotados = self.kev.ids_explotados() if self.kev.cargado else set()
         marcados = [self._con_catalogos(c.con_kev(c.id in explotados)) for c in cves]
         marcados, aviso_epss = self._con_epss(marcados)

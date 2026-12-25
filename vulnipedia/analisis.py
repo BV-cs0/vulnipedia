@@ -26,7 +26,7 @@ MarcarKev = Callable[[List[Cve]], Tuple[List[Cve], str]]
 MarcarBackports = Callable[[Puerto, List[str]], Tuple[Dict[str, str], str]]
 
 
-class FuenteNvd(Protocol):
+class OrigenNvd(Protocol):
     def versiones(self, producto: Cpe) -> List[Cpe]: ...
     def cves_de_version(self, cpe: Cpe) -> List[Cve]: ...
     def buscar_productos(self, texto: str) -> BusquedaProductos: ...
@@ -99,7 +99,7 @@ def elegir_entrada(version: str, versiones: List[Cpe]) -> Optional[Cpe]:
 class Analizador:
     """Recuerda lo ya consultado: si diez equipos tienen el mismo OpenSSH, NVD se consulta una vez."""
 
-    def __init__(self, nvd: FuenteNvd, marcar_kev: MarcarKev, backports: Optional[MarcarBackports] = None):
+    def __init__(self, nvd: OrigenNvd, marcar_kev: MarcarKev, backports: Optional[MarcarBackports] = None):
         self.nvd = nvd
         self.marcar_kev = marcar_kev
         self.backports = backports
@@ -197,7 +197,7 @@ def servicios_abiertos(informe: Informe) -> List[Tuple[Host, Puerto]]:
     return [(h, p) for h in informe.hosts if h.estado == "up" for p in h.puertos if p.estado == "open"]
 
 
-def analizar(informe: Informe, nvd: FuenteNvd, marcar_kev: MarcarKev,
+def analizar(informe: Informe, nvd: OrigenNvd, marcar_kev: MarcarKev,
              progreso: Optional[Callable[[str], None]] = None,
              cancelado: Callable[[], bool] = lambda: False,
              al_servicio: Optional[Callable[[AnalisisServicio], None]] = None,

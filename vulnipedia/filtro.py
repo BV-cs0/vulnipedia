@@ -51,7 +51,7 @@ def _evaluar(m: Coincidencia, objetivo: Cpe) -> Optional[Tuple[str, str]]:
     return None
 
 
-def _se_solapa(m: Coincidencia, rama: Rama) -> bool:
+def se_solapa(m: Coincidencia, rama: Rama) -> bool:
     """¿El rango de la coincidencia tiene alguna versión dentro de [rama.desde, rama.hasta)?"""
     if m.desde_incluida is not None and comparar(m.desde_incluida, rama.hasta) >= 0:
         return False
@@ -75,7 +75,7 @@ def _evaluar_rama(m: Coincidencia, rama: Rama) -> Optional[Tuple[str, str]]:
         return None
     if not _tiene_rango(m):
         return DUDOSO, "todas las versiones (NVD no da un rango)"
-    if _se_solapa(m, rama):
+    if se_solapa(m, rama):
         return AFECTA, texto_rango(m.desde_incluida, m.desde_excluida, m.hasta_incluida, m.hasta_excluida)
     return None
 

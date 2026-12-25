@@ -3,15 +3,19 @@ import sys
 import tkinter as tk
 from dataclasses import replace
 from tkinter import messagebox, simpledialog, ttk
-from typing import Dict, Optional
+from threading import Thread
+from typing import Dict, Optional, Tuple
 
 from .. import __version__
+from ..actualizador import Actualizador
 from ..actualizar import URL_DESCARGA, comprobar_en_segundo_plano
+from ..descarga_local import Informe as InformeDescarga, Paso
 from ..modelos import Producto
 from .. import ajustes as modulo_ajustes
 from ..servicios import Servicios, ruta_ajustes
 from .tema import TEMAS
 from .estilos import abrir_enlace, preparar_tema
+from .dialogo_base import DialogoBase, leer_indicador
 from .pestana_buscar import PestanaBuscar
 from .pestana_escanear import PestanaEscanear
 from .pestana_hallazgos import PestanaHallazgos
@@ -35,6 +39,8 @@ class VentanaPrincipal:
     def __init__(self, raiz: tk.Tk, servicios: Servicios):
         self.raiz = raiz
         self.servicios = servicios
+        self._actualizador: Optional[Actualizador] = None
+        self._dialogo_base: Optional[DialogoBase] = None
         raiz.title(f"Vulnipedia {__version__}")
         raiz.geometry("1100x700")
         raiz.minsize(900, 560)
@@ -54,12 +60,16 @@ class VentanaPrincipal:
         self._pestanas.add(self.hallazgos, text="  Hallazgos  ")
         raiz.protocol("WM_DELETE_WINDOW", self.cerrar)
         self._atender_cola()
-        comprobar_en_segundo_plano(lambda v: servicios.avisar(lambda: self._version_nueva(v)))
+        if getattr(servicios.nvd, "modo", "auto") != "sin_conexion":     # sin conexión: nada sale a la red
+            comprobar_en_segundo_plano(lambda v: servicios.avisar(lambda: self._version_nueva(v)))
+        self._gestionar_actualizador()
+        self.refrescar_nvd()
 
     def _construir_menu(self) -> None:
         menu = tk.Menu(self.raiz)
         ajustes = tk.Menu(menu, tearoff=False)
         ajustes.add_command(label="Clave de la API de NVD…", command=self._pedir_clave)
+        ajustes.add_command(label="Base sin conexión…", command=self.abrir_base)
         temas = tk.Menu(ajustes, tearoff=False)
         self._tema_elegido = tk.StringVar(value=self._tema)
         for clave, nombre in TEMAS.items():
@@ -79,6 +89,10 @@ class VentanaPrincipal:
         barra.pack(side="bottom", fill="x")
         self._texto_estado = ttk.Label(barra, text="Listo.", style="Estado.TLabel")
         self._texto_estado.pack(side="left", fill="x", expand=True)
+        self._indicador = ttk.Label(barra, text="NVD: …", style="Indicador.TLabel")
+        self._indicador.pack(side="right")
+        self._aviso_nvd = ttk.Label(barra, text="", style="AvisoNvd.TLabel")
+        self._aviso_nvd.pack(side="right")
         self._aviso = ttk.Label(barra, text="", style="Aviso.TLabel", cursor="hand2")
         self._aviso.pack(side="right")
         self._aviso.bind("<Button-1>", lambda _e: abrir_enlace(URL_DESCARGA))
@@ -90,8 +104,11 @@ class VentanaPrincipal:
             self.raiz.after(INTERVALO_COLA_MS, self._atender_cola)
 
     def cerrar(self) -> None:
-        """Al cerrar, se para nmap si está escaneando: no debe seguir sin que se vea."""
+        """Al cerrar se paran nmap y las descargas de la base: no deben seguir sin que se vea."""
         try:
+            self._parar_actualizador()
+            if self._dialogo_base is not None and self._dialogo_base.winfo_exists():
+                self._dialogo_base.cerrar(preguntar=False)
             self.escanear.cerrar()
         finally:
             self.raiz.destroy()
@@ -121,6 +138,77 @@ class VentanaPrincipal:
         self._pestanas.select(self.hallazgos)
         self.hallazgos.nuevo({**datos, "objetivo": objetivo.strip()})
         self.hallazgos.guardar()
+
+    # ---------- base sin conexión ----------
+
+    def abrir_base(self) -> None:
+        if self._dialogo_base is not None and self._dialogo_base.winfo_exists():
+            self._dialogo_base.lift()
+            self._dialogo_base.focus_set()
+            return
+        self._dialogo_base = DialogoBase(self.raiz, self.servicios, self._base_cambiada, self._pausar_actualizador)
+
+    def refrescar_nvd(self) -> None:
+        """El indicador de la barra de estado. Mira la base, así que se lee en segundo plano."""
+        nvd = self.servicios.nvd
+        self.servicios.en_segundo_plano(lambda: leer_indicador(nvd), self._pintar_nvd, self._nvd_fallido)
+
+    def _pintar_nvd(self, datos: Tuple[str, str]) -> None:
+        texto, aviso = datos
+        self._indicador.configure(text=texto)
+        self._aviso_nvd.configure(text=aviso)
+
+    def _nvd_fallido(self, error: Exception) -> None:
+        self._indicador.configure(text="NVD: no se puede leer la base sin conexión")
+        self._aviso_nvd.configure(text=str(error))
+
+    def _base_cambiada(self) -> None:
+        """Tras cambiar el modo, la casilla, descargar o borrar: indicador y actualización automática al día."""
+        if self._dialogo_base is None or not self._dialogo_base.en_marcha:
+            self._gestionar_actualizador()
+        self.refrescar_nvd()
+
+    def _pausar_actualizador(self) -> Optional[Thread]:
+        """El diálogo espera a que se suelte el bloqueo fuera del hilo de Tk."""
+        anterior, self._actualizador = self._actualizador, None
+        return anterior.solicitar_parada() if anterior is not None else None
+
+    def _actualizar_solo(self) -> bool:
+        return modulo_ajustes.leer(ruta_ajustes()).actualizar_solo
+
+    def _gestionar_actualizador(self) -> None:
+        """Pone al día la base cada 2 horas si existe y el ajuste está activo; si no, lo para."""
+        base = getattr(self.servicios, "base_local", None)
+        if base is None or not base.ruta.is_file() or not self._actualizar_solo():
+            self._parar_actualizador()
+            return
+        if self._actualizador is not None:
+            return
+        avisar = self.servicios.avisar
+        self._actualizador = Actualizador(base, actualizar_solo=self._actualizar_solo,
+                                          al_paso=lambda p: avisar(lambda: self._paso_automatico(p)),
+                                          al_acabar=lambda i: avisar(lambda: self._fin_automatico(i)),
+                                          al_fallar=lambda e: avisar(lambda: self._fallo_automatico(e)))
+        self._actualizador.iniciar()
+
+    def _parar_actualizador(self) -> None:
+        if self._actualizador is not None:
+            self._actualizador.parar()
+            self._actualizador = None
+
+    def _paso_automatico(self, paso: Paso) -> None:
+        cuanto = f" {100 * paso.hecho // paso.total} %" if paso.total else "…"
+        self._indicador.configure(text=f"NVD: actualizando la base{cuanto}")
+
+    def _fin_automatico(self, informe: InformeDescarga) -> None:
+        if informe.avisos:
+            self.estado(" ".join(informe.avisos))
+        self.refrescar_nvd()
+
+    def _fallo_automatico(self, error: Exception) -> None:
+        """Sin red, la base sigue como estaba: basta un aviso en la barra, sin ventanas de error."""
+        self.estado(f"No se ha podido poner al día la base sin conexión: {error}")
+        self.refrescar_nvd()
 
     # ---------- menús y avisos ----------
 

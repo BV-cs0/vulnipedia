@@ -48,9 +48,21 @@ class PruebasObjetivos(unittest.TestCase):
         self.assertEqual(leer_opciones("-p- -sV --open"), ["-p-", "-sV", "--open"])
         self.assertEqual(leer_opciones('--script "ftp-anon,http-title" -p 21,80'),
                          ["--script", "ftp-anon,http-title", "-p", "21,80"])
-        self.assertEqual(leer_opciones("-sV; rm -rf /"), ["-sV;", "rm", "-rf", "/"])   # sin consola: no hace nada
         for perfil in PERFILES.values():
             self.assertTrue(leer_opciones(perfil))
+
+    def test_rechaza_objetivos_sueltos_incluso_tras_un_valor(self) -> None:
+        for texto in ("-sV 8.0.0.0/1", "localhost", "-p 80 otro", "--top-ports=10 otro",
+                      "-PS 8.0.0.0/1", "-sV; rm -rf /", "-p -sV", "-sI", "-T4 otro"):
+            with self.subTest(texto=texto), self.assertRaises(ValueError):
+                leer_opciones(texto)
+
+    def test_valores_separados_y_puertos_de_sonda(self) -> None:
+        texto = "-T 3 --top-ports 20 --host-timeout 2m --max-retries 1 --initial-rtt-timeout 1s"
+        self.assertEqual(leer_opciones(texto), texto.split())
+        for sonda in ("-PS", "-PA", "-PU"):
+            self.assertEqual(leer_opciones(sonda + " 80,443"), [sonda + "80,443"])
+            self.assertEqual(leer_opciones(sonda + " -sV"), [sonda, "-sV"])
 
     def test_opciones_que_chocan_con_la_app(self):
         for mala in ("-oN x.txt", "-oX otro.xml", "-oAtodo", "-iL lista.txt", "-iR 100", "--resume x",

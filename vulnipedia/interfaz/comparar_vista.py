@@ -2,11 +2,12 @@
 from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog
-from typing import Callable, Dict, Tuple
+from typing import Callable, Dict, Optional, Tuple
 
 from .. import analisis, comparar, exportar, inventario, nmap, whatweb
 from ..revisiones import Clave, Revision
 from ..comparar import Cambios
+from ..informe_pdf import DatosAuditoria
 from ..nmap_xml import Informe
 from . import tema
 from .estilos import EscritorTexto
@@ -35,14 +36,14 @@ def con_revisiones(hechos: inventario.Analisis, revisiones: Dict[Clave, Revision
 
 
 def guardar(informe: Informe, origen: Path, destino: Path, hechos: inventario.Analisis,
-            nombre_cwe: Callable[[str], str]) -> None:
-    """Markdown, HTML, CSV o JSON según la extensión; nunca encima del escaneo original."""
+            nombre_cwe: Callable[[str], str], datos: Optional["DatosAuditoria"] = None) -> None:
+    """PDF de auditoría, Markdown, HTML, CSV o JSON según la extensión; nunca encima del escaneo original."""
     if destino.suffix.lower() == ".md":
         inventario.guardar_informe(informe, origen, destino, hechos, nombre_cwe)
         return
     if destino.resolve() == origen.resolve() or destino.name.endswith(whatweb.EXTENSION):
         raise ValueError("Elige otro archivo para conservar el escaneo original.")
-    exportar.exportar(destino, informe, hechos, nombre_cwe)
+    exportar.exportar(destino, informe, hechos, nombre_cwe, datos)
 
 
 def preparar_colores_cambios(texto) -> None:

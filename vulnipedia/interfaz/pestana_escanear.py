@@ -20,7 +20,8 @@ from ..riesgo import Riesgo, evaluar
 from .ficha_servicio import pintar_ficha
 from .flujo_escaneo import FlujoEscaneo
 from .orden_escaneo import OrdenEscaneo
-from .comparar_vista import ComparacionEscaneos, con_revisiones, guardar, pintar_vacio, preparar_colores_cambios
+from .comparar_vista import ComparacionEscaneos, pintar_vacio, preparar_colores_cambios
+from .exportar_escaneo import ExportarEscaneo
 from .riesgo_vista import (FiltroRiesgo, aplicar_filtro, pintar_recomendaciones, preparar_colores,
                            recomendaciones, vaciar_arbol)
 from .resumen_gravedad import ResumenGravedad
@@ -48,7 +49,7 @@ def _producto_y_version(p: Puerto) -> str:
     return " ".join(x for x in (p.producto, p.version) if x) or "Sin identificar"
 
 
-class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, OrdenEscaneo, ttk.Frame):
+class PestanaEscanear(FlujoEscaneo, ExportarEscaneo, ComparacionEscaneos, OrdenEscaneo, ttk.Frame):
     _columnas_orden = COLUMNAS
 
     def __init__(self, padre: tk.Misc, servicios: Servicios, ventana: Ventana):
@@ -170,27 +171,6 @@ class PestanaEscanear(FlujoEscaneo, ComparacionEscaneos, OrdenEscaneo, ttk.Frame
             return
         self._lanzar(lambda: whatweb.leer_escaneo(archivo), lambda datos: self._mostrar(archivo, datos),
                      "Leyendo el escaneo…")
-
-    def exportar(self) -> None:
-        informe, origen = self._informe, self._ruta
-        hechos = con_revisiones(self._analisis, self._revisiones)
-        if informe is None or origen is None:
-            return
-        ruta = filedialog.asksaveasfilename(
-            parent=self, title="Exportar informe", defaultextension=".md", initialfile=origen.stem + ".md",
-            filetypes=(("Markdown", "*.md"), ("HTML (se puede imprimir a PDF)", "*.html"), ("CSV", "*.csv"),
-                       ("JSON", "*.json")))
-        if not ruta:
-            return
-
-        def guardado(_resultado: None) -> None:
-            self._liberar()
-            self._barra.ocupado("Informe guardado.", 100)
-            self.ventana.estado(f"Informe guardado en {ruta}")
-
-        nombre_cwe = self.servicios.wiki.nombre
-        self._lanzar(lambda: guardar(informe, origen, Path(ruta), hechos, nombre_cwe), guardado,
-                     "Guardando el informe…")
 
     # ---------- equipos y puertos ----------
 

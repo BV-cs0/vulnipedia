@@ -1,4 +1,4 @@
-"""El informe de un escaneo en HTML, CSV y JSON, además del Markdown de inventario.
+"""El informe de un escaneo en HTML, CSV, JSON y PDF, además del Markdown de inventario.
 
 Todo lo que viene del escaneo, de NVD o de los catálogos es texto ajeno: en HTML se escapa siempre y los
 enlaces solo se construyen con identificadores comprobados; en CSV se neutralizan las fórmulas.
@@ -13,7 +13,7 @@ import tempfile
 import unicodedata
 from html import escape
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 
 from . import __version__
 from .analisis import AnalisisServicio, resumen as resumen_cves
@@ -24,14 +24,18 @@ from .modelos import Cve
 from .nmap_xml import Host, Informe, Puerto
 from .riesgo import evaluar, evaluar_equipo
 
+if TYPE_CHECKING:
+    from .informe_pdf import DatosAuditoria
+
 NombreCwe = Callable[[str], str]
 GENERADO_POR = f"Vulnipedia {__version__}"
 URL_NVD = "https://nvd.nist.gov/vuln/detail/"
 URL_EDB = "https://www.exploit-db.com/exploits/"
-_ID_CVE = re.compile(r"CVE-\d{4}-\d{4,7}")
-_ID_EDB = re.compile(r"(?:EDB-)?(\d{1,8})", re.IGNORECASE)
+_ID_CVE = re.compile(r"CVE-\d{4}-\d{4,7}", re.ASCII)
+_ID_EDB = re.compile(r"(?:EDB-)?(\d{1,8})", re.IGNORECASE | re.ASCII)
 _FORMULA = ("=", "+", "-", "@", "\t", "\r")
 MAX_DESCRIPCION = 300
+_CATEGORIAS_FUERA = frozenset(("Cc", "Cf", "Cs"))
 CLASE_GRAVEDAD = {"CRITICAL": "critica", "HIGH": "alta", "MEDIUM": "media", "LOW": "baja"}
 
 CSS = """
@@ -71,9 +75,9 @@ h2,h3{page-break-after:avoid}tr{page-break-inside:avoid}
 # --- Utilidades --------------------------------------------------------------------------------------------
 
 def _limpio(texto: object) -> str:
-    """Una línea sin caracteres de control ni de formato (los que invierten el texto, U+202E...)."""
+    """Una línea sin caracteres de control, de formato (U+202E...) ni sustitutos sueltos (Cs)."""
     linea = " ".join(str(texto).split())
-    return "".join(c for c in linea if unicodedata.category(c) not in ("Cc", "Cf"))
+    return "".join(c for c in linea if unicodedata.category(c) not in _CATEGORIAS_FUERA)
 
 
 def _t(texto: object) -> str:
@@ -323,19 +327,23 @@ def _contenido(extension: str, informe: Informe, analisis: Optional[Analisis], n
         return a_csv(informe, analisis)
     if extension == ".json":
         return a_json(informe, analisis)
-    raise ValueError(f"No sé exportar a «{extension or 'sin extensión'}»: usa .md, .html, .csv o .json.")
+    raise ValueError(f"No sé exportar a «{extension or 'sin extensión'}»: usa .md, .html, .csv, .json o .pdf.")
 
 
 def exportar(ruta: Path, informe: Informe, analisis: Optional[Analisis] = None,
-             nombre_cwe: NombreCwe = lambda _c: "") -> None:
+             nombre_cwe: NombreCwe = lambda _c: "", datos: Optional["DatosAuditoria"] = None) -> None:
     """Elige el formato por la extensión y escribe de golpe: un fallo nunca deja un archivo a medias."""
     ruta = Path(ruta)
     extension = ruta.suffix.lower()
-    contenido = _contenido(extension, informe, analisis, nombre_cwe)
-    codificacion = "utf-8-sig" if extension == ".csv" else "utf-8"      # con BOM, Excel lee bien los acentos
+    if extension == ".pdf":
+        from .informe_pdf import DatosAuditoria, a_pdf
+        contenido = a_pdf(informe, analisis, nombre_cwe, datos or DatosAuditoria())
+    else:
+        codificacion = "utf-8-sig" if extension == ".csv" else "utf-8"  # Excel reconoce el CSV con BOM.
+        contenido = _contenido(extension, informe, analisis, nombre_cwe).encode(codificacion)
     descriptor, temporal = tempfile.mkstemp(dir=ruta.parent, suffix=".tmp")
     try:
-        with os.fdopen(descriptor, "w", encoding=codificacion, newline="") as archivo:
+        with os.fdopen(descriptor, "wb") as archivo:
             archivo.write(contenido)
         os.replace(temporal, ruta)
     except BaseException:

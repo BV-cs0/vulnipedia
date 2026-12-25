@@ -1,0 +1,214 @@
+[
+ [
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:7.57:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Drupal Drupal 7.57",
+      "lang": "ja"
+     },
+     {
+      "title": "Drupal Drupal 7.57",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.0.0:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Drupal Drupal 8.0.0",
+      "lang": "ja"
+     },
+     {
+      "title": "Drupal Drupal 8.0.0",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.0:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Drupal Drupal 8.5.0",
+      "lang": "ja"
+     },
+     {
+      "title": "Drupal Drupal 8.5.0",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.1:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Drupal Drupal 8.5.1",
+      "lang": "ja"
+     },
+     {
+      "title": "Drupal Drupal 8.5.1",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.6.0:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Drupal Drupal 8.6.0",
+      "lang": "ja"
+     },
+     {
+      "title": "Drupal Drupal 8.6.0",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:drupal:drupal:8.5.0:rc1:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Drupal Drupal 8.5.0 Release Candidate 1",
+      "lang": "ja"
+     },
+     {
+      "title": "Drupal Drupal 8.5.0 Release Candidate 1",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:acme:drupal_tema:1.0:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Acme Drupal Tema 1.0",
+      "lang": "ja"
+     },
+     {
+      "title": "Acme Drupal Tema 1.0",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": true,
+    "cpeName": "cpe:2.3:a:viejo:drupal_antiguo:1.0:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Viejo Drupal Antiguo 1.0",
+      "lang": "ja"
+     },
+     {
+      "title": "Viejo Drupal Antiguo 1.0",
+      "lang": "en"
+     }
+    ]
+   }
+  }
+ ],
+ [
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:apache:http_server:2.4.48:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Apache Software Foundation HTTP Server 2.4.48",
+      "lang": "ja"
+     },
+     {
+      "title": "Apache Software Foundation HTTP Server 2.4.48",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:apache:http_server:2.4.49:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Apache Software Foundation HTTP Server 2.4.49",
+      "lang": "ja"
+     },
+     {
+      "title": "Apache Software Foundation HTTP Server 2.4.49",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:apache:http_server:2.4.50:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 Apache Software Foundation HTTP Server 2.4.50",
+      "lang": "ja"
+     },
+     {
+      "title": "Apache Software Foundation HTTP Server 2.4.50",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:openssl:openssl:1.0.1f:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 OpenSSL Project OpenSSL 1.0.1f",
+      "lang": "ja"
+     },
+     {
+      "title": "OpenSSL Project OpenSSL 1.0.1f",
+      "lang": "en"
+     }
+    ]
+   }
+  },
+  {
+   "cpe": {
+    "deprecated": false,
+    "cpeName": "cpe:2.3:a:openssl:openssl:1.0.1g:*:*:*:*:*:*:*",
+    "titles": [
+     {
+      "title": "日本語 OpenSSL Project OpenSSL 1.0.1g",
+      "lang": "ja"
+     },
+     {
+      "title": "OpenSSL Project OpenSSL 1.0.1g",
+      "lang": "en"
+     }
+    ]
+   }
+  }
+ ]
+]

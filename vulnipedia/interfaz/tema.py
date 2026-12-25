@@ -104,6 +104,9 @@ def _estilo_basico(estilo: ttk.Style, p: Paleta) -> None:
     estilo.configure("TCheckbutton", background=p.fondo, foreground=p.texto, indicatorbackground=p.campo,
                      indicatorforeground=p.acento)
     estilo.map("TCheckbutton", background=[("active", p.fondo)], indicatorbackground=[("selected", p.campo)])
+    estilo.configure("TRadiobutton", background=p.fondo, foreground=p.texto, indicatorbackground=p.campo,
+                     indicatorforeground=p.acento)
+    estilo.map("TRadiobutton", background=[("active", p.fondo)], indicatorbackground=[("selected", p.campo)])
     estilo.configure("TEntry", fieldbackground=p.campo, foreground=p.texto, bordercolor=p.borde, padding=4)
     estilo.map("TEntry", bordercolor=[("focus", p.acento)])
     estilo.configure("TCombobox", fieldbackground=p.campo, foreground=p.texto, background=p.panel,
@@ -144,6 +147,9 @@ def _estilo_contenedores(estilo: ttk.Style, p: Paleta) -> None:
                relief=[("selected", "solid")])
     estilo.configure("Estado.TLabel", background=p.panel, foreground=p.tenue, padding=(8, 3))
     estilo.configure("Aviso.TLabel", background=p.panel, foreground=p.enlace, padding=(8, 3))
+    estilo.configure("Indicador.TLabel", background=p.panel, foreground=p.acento, padding=(8, 3))
+    estilo.configure("AvisoNvd.TLabel", background=p.panel, foreground=p.riesgo["media"], padding=(8, 3))
+    estilo.configure("Advertencia.TLabel", foreground=p.riesgo["media"])
 
 
 def _opciones_tk(raiz: tk.Tk, p: Paleta) -> None:

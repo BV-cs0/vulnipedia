@@ -2,6 +2,7 @@
 import json
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Callable, Dict, FrozenSet, Optional
 
 from . import __version__
@@ -49,7 +50,10 @@ def fichas_de_json(datos: dict) -> Dict[str, FichaKev]:
 
 
 class CatalogoKev:
-    def __init__(self, cache: Cache, abrir_url: AbrirUrl = abrir, intentos: int = INTENTOS):
+    def __init__(self, cache: Cache, abrir_url: AbrirUrl = abrir, intentos: int = INTENTOS,
+                 sin_conexion: Callable[[], bool] = lambda: False) -> None:
+        self._sin_conexion = sin_conexion
+        self.aviso = ""
         self._cache = cache
         self._abrir = abrir_url
         self._intentos = max(1, intentos)
@@ -57,13 +61,29 @@ class CatalogoKev:
 
     def cargar(self, refrescar: bool = False) -> None:
         """Descarga (o lee de la caché, 24 h) la lista. Lanza ErrorKev si no se puede."""
+        self.aviso = ""
         datos = None if refrescar else self._cache.leer(URL_KEV, DIA)
         if not es_catalogo_valido(datos):
-            datos = self._descargar()
             try:
-                self._cache.guardar(URL_KEV, datos)
-            except OSError:
-                pass        # sin caché la lista sigue valiendo para esta sesión
+                if self._sin_conexion():
+                    raise ErrorKev("Sin conexión: no hay una copia disponible de la lista KEV.")
+                datos = self._descargar()
+            except ErrorKev:
+                copia = self._cache.leer_cualquiera(URL_KEV)
+                if copia is None or not es_catalogo_valido(copia[0]):
+                    raise
+                datos, fecha = copia
+                try:
+                    dia = datetime.fromtimestamp(fecha).strftime("%d/%m/%Y")
+                except (ValueError, OverflowError, OSError) as error:
+                    raise ErrorKev("La fecha de la copia de KEV no es válida.") from error
+                # Con «refrescar» y sin red tampoco es un error: se sigue con la copia y queda el aviso.
+                self.aviso = f"Sin conexión: se usa la lista KEV descargada el {dia}."
+            else:
+                try:
+                    self._cache.guardar(URL_KEV, datos)
+                except OSError:
+                    self.aviso = "No se ha podido guardar la lista KEV en la caché."
         self._fichas = fichas_de_json(datos)
 
     def _descargar(self) -> dict:

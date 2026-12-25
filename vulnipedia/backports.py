@@ -303,7 +303,9 @@ def _ids_validos(cve_ids: Iterable[str]) -> List[str]:
 
 
 class Backports:
-    def __init__(self, cache: Optional[Cache], abrir_url: AbrirUrl = abrir, max_consultas: int = MAX_CONSULTAS):
+    def __init__(self, cache: Optional[Cache], abrir_url: AbrirUrl = abrir, max_consultas: int = MAX_CONSULTAS,
+                 sin_conexion: Callable[[], bool] = lambda: False) -> None:
+        self._sin_conexion = sin_conexion
         self._osv = ClienteOsv(cache, abrir_url)
         self._max = max(0, max_consultas)
 
@@ -316,6 +318,8 @@ class Backports:
         """{cve: versión que lo corrige} y un aviso (vacío si todo fue bien). Nunca lanza excepciones."""
         if not isinstance(paquete, PaqueteDistro) or paquete.distro not in PREFIJOS_OSV:
             return {}, ""
+        if self._sin_conexion():
+            return {}, "Sin conexión: no se han comprobado los parches de Debian/Ubuntu."
         prefijo = PREFIJOS_OSV[paquete.distro][0]
         ronda = _Ronda()
         resultado: Dict[str, str] = {}

@@ -4,11 +4,17 @@ import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .fuente_nvd import MODOS
+
 
 @dataclass(frozen=True)
 class Ajustes:
     clave_api_nvd: str = ""
     tema: str = "terminal"           # «terminal» (oscuro, verde) o «claro»
+    modo_nvd: str = "auto"
+    actualizar_solo: bool = True
+    auditor: str = ""
+    organizacion: str = ""
 
 
 def leer(ruta: Path) -> Ajustes:
@@ -20,8 +26,13 @@ def leer(ruta: Path) -> Ajustes:
     if not isinstance(datos, dict):
         return Ajustes()
     tema = str(datos.get("tema", "terminal"))
+    modo = datos.get("modo_nvd")
     return Ajustes(clave_api_nvd=str(datos.get("clave_api_nvd", "")).strip(),
-                   tema=tema if tema in ("terminal", "claro") else "terminal")
+                   tema=tema if tema in ("terminal", "claro") else "terminal",
+                   modo_nvd=modo if modo in MODOS else "auto",
+                   actualizar_solo=datos.get("actualizar_solo") is not False,
+                   auditor=datos["auditor"].strip() if isinstance(datos.get("auditor"), str) else "",
+                   organizacion=datos["organizacion"].strip() if isinstance(datos.get("organizacion"), str) else "")
 
 
 def guardar(ruta: Path, ajustes: Ajustes) -> None:

@@ -52,6 +52,10 @@ class ErrorNvd(Exception):
     """Algo ha ido mal hablando con NVD. El mensaje ya está en español y listo para enseñarlo."""
 
 
+def separar_version(texto: str) -> str:
+    return _RE_NOMBRE_PEGADO.sub(r"\1 \2", texto)
+
+
 def es_id_cve(texto: str) -> bool:
     return bool(_RE_CVE.match((texto or "").strip()))
 
@@ -175,7 +179,7 @@ class ClienteNvd:
         if not texto:
             return BusquedaProductos((), 0, 0)
         busqueda = self._buscar_productos(texto, refrescar, progreso)
-        separado = _RE_NOMBRE_PEGADO.sub(r"\1 \2", texto)
+        separado = separar_version(texto)
         if not busqueda.productos and separado != texto:
             busqueda = self._buscar_productos(separado, refrescar, progreso)   # «drupal8» → «drupal 8»
         return busqueda
@@ -249,14 +253,14 @@ def cves_sin_repetir(objetos: Iterable[Any]) -> List[Cve]:
             resultado.append(cve)
     return resultado
 
-def _titulo_ingles(cpe_json: dict) -> str:
+def titulo_ingles(cpe_json: dict) -> str:
     for titulo in cpe_json.get("titles") or []:
         if titulo.get("lang") == "en" and titulo.get("title"):
             return str(titulo["title"])
     return ""
 
 
-def _quitar_version(titulo: str, version: str) -> str:
+def quitar_version(titulo: str, version: str) -> str:
     """«Drupal 8.0.0 Beta 10» → «Drupal»: corta el título donde empieza la versión."""
     if version and version not in ("*", "-"):
         posicion = titulo.lower().find(version.lower())
@@ -279,7 +283,7 @@ def agrupar_productos(productos: List[dict]) -> List[Producto]:
         cuentas[clave] = cuentas.get(clave, 0) + 1
         cpes.setdefault(clave, Cpe(cpe.parte, cpe.fabricante, cpe.producto))
         if clave not in titulos:
-            titulos[clave] = _quitar_version(_titulo_ingles(datos), cpe.version) or cpe.producto
+            titulos[clave] = quitar_version(titulo_ingles(datos), cpe.version) or cpe.producto
     orden = sorted(cuentas, key=lambda c: (-cuentas[c], c))
     return [Producto(cpes[c], titulos[c], cuentas[c]) for c in orden]
 

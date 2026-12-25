@@ -85,9 +85,9 @@ class PruebasKev(unittest.TestCase):
     def test_si_falla_al_refrescar_se_queda_la_de_antes(self):
         catalogo = CatalogoKev(self.cache, RedFalsa([cargar("kev.json"), OSError("x"), OSError("x")]))
         catalogo.cargar()
-        with self.assertRaises(ErrorKev):
-            catalogo.cargar(refrescar=True)
+        catalogo.cargar(refrescar=True)         # sin red: se usa la copia y queda el aviso, sin ErrorKev
         self.assertIn("CVE-2018-7600", catalogo.ids_explotados())
+        self.assertTrue(catalogo.aviso.startswith("Sin conexión: se usa la lista KEV descargada el "))
 
     def test_error_claro_sin_red(self):
         catalogo = CatalogoKev(self.cache, RedFalsa([urllib.error.URLError("sin red")] * 2))

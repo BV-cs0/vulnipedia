@@ -1,0 +1,8 @@
+{"vulnerabilities":[
+  {"cve":{"id":"CVE-2018-7600","published":"2018-03-29","lastModified":"2026-12-25",
+          "descriptions":[{"lang":"en","value":"Corrección de la muestra"}],
+          "configurations":[{"nodes":[{"cpeMatch":[
+            {"criteria":"cpe:2.3:a:drupal:drupal:8.5.1:*:*:*:*:*:*:*","vulnerable":true}
+          ]}]}]}},
+  {"cve":{"id":"CVE-2021-41773","vulnStatus":"Rejected"}}
+]}

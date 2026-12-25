@@ -8,10 +8,14 @@ import math
 import re
 import urllib.request
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+if TYPE_CHECKING:
+    from .base_local import BaseLocal
 
 from . import __version__
 from .cache import DIA, Cache
+from .nvd import ErrorNvd
 from .red import ERRORES_RED, abrir
 
 URL_EPSS = "https://api.first.org/data/v1/epss"
@@ -86,16 +90,19 @@ def puntuaciones_de_json(datos: Any) -> Dict[str, Epss]:
 
 def normalizar(cve_ids: Sequence[str]) -> List[str]:
     """Los CVE válidos, en mayúsculas y sin repetir, en el mismo orden."""
-    vistos: List[str] = []
+    vistos: Dict[str, None] = {}
     for cve_id in cve_ids:
         cve_id = cve_id.strip().upper() if isinstance(cve_id, str) else ""
-        if _RE_CVE.fullmatch(cve_id) and cve_id not in vistos:
-            vistos.append(cve_id)
-    return vistos
+        if _RE_CVE.fullmatch(cve_id):
+            vistos[cve_id] = None
+    return list(vistos)
 
 
 class FuenteEpss:
-    def __init__(self, cache: Cache, abrir_url: AbrirUrl = abrir, intentos: int = INTENTOS):
+    def __init__(self, cache: Cache, abrir_url: AbrirUrl = abrir, intentos: int = INTENTOS,
+                 base: Optional["BaseLocal"] = None, usar_local: Callable[[], bool] = lambda: False) -> None:
+        self._base = base
+        self._usar_local = usar_local
         self._cache = cache
         self._abrir = abrir_url
         self._intentos = max(1, intentos)
@@ -103,6 +110,11 @@ class FuenteEpss:
     def puntuaciones(self, cve_ids: Sequence[str]) -> Tuple[Dict[str, Epss], str]:
         """Las puntuaciones que se conocen y un aviso («» si todo ha ido bien). Nunca lanza excepciones:
         sin red devuelve lo que haya en la caché."""
+        try:
+            if self._base is not None and self._usar_local():
+                return self._base.epss(normalizar(cve_ids)), ""
+        except ErrorNvd:
+            return {}, "No se han podido leer las puntuaciones EPSS sin conexión."
         conocidas: Dict[str, Epss] = {}
         pendientes: List[str] = []
         for cve_id in normalizar(cve_ids):

@@ -9,6 +9,7 @@ from ..modelos import Cve
 from ..revisiones import Clave, Revision, marca
 from . import tema
 from .estilos import gravedad_es
+from .modal import esperar_dialogo
 
 # Las columnas sirven a dos tipos de fila: el puerto (servicio, producto, estado) y cada CVE (gravedad, tipo,
 # versiones afectadas). Los títulos dicen las dos cosas.
@@ -122,6 +123,5 @@ def pedir_nota(padre: tk.Misc, actual: str) -> Optional[str]:
     ttk.Button(botones, text="Guardar", command=aceptar).pack(side="right")
     ttk.Button(botones, text="Cancelar", command=ventana.destroy).pack(side="right", padx=6)
     texto.focus_set()
-    ventana.grab_set()
-    padre.wait_window(ventana)
+    esperar_dialogo(padre, ventana)
     return resultado[0]

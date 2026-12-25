@@ -35,13 +35,18 @@ _SALIDA = "la app guarda ella misma el resultado (-oX), no se pueden poner otras
 _ENTRADA = "los objetivos van en el campo «Objetivo» (-iL lee otra lista y -iR escanea equipos al azar de Internet)"
 _SIN_ARGUMENTO = "46AFfnRrVvdqhI"          # letras sueltas que pueden ir juntas antes de otra («-nvo archivo»)
 _TERMINAN = ("help", "version", "resume")   # salen sin escanear o sin el XML que espera la app
-_PIDEN_VALOR = ("p", "e", "S", "D", "g", "b", "T", "M", "m", "P", "s",
-                "stylesheet", "datadir", "servicedb", "versiondb", "script", "script-args", "script-args-file",
-                "exclude", "excludefile", "exclude-ports", "top-ports", "port-ratio", "max-retries", "host-timeout",
-                "scan-delay", "max-scan-delay", "min-rate", "max-rate", "min-parallelism", "max-parallelism",
-                "min-hostgroup", "max-hostgroup", "min-rtt-timeout", "max-rtt-timeout", "initial-rtt-timeout",
-                "source-port", "data-length", "data", "data-string", "ip-options", "ttl", "spoof-mac", "proxies",
-                "dns-servers", "version-intensity", "mtu", "script-timeout", "scanflags")
+_CON_VALOR = frozenset(("-p", "-T", "--top-ports", "--script", "--script-args", "-e", "--max-retries",
+                        "--host-timeout", "--min-rate", "--max-rate", "-D", "-S", "--source-port", "-g",
+                        "--data-length", "--ttl", "--exclude", "--version-intensity", "-sI", "--dns-servers",
+                        "--scan-delay", "--max-scan-delay", "--min-hostgroup", "--max-hostgroup",
+                        "--min-parallelism", "--max-parallelism", "--initial-rtt-timeout", "--max-rtt-timeout",
+                        "--min-rtt-timeout", "--ip-options"))
+# El historial también puede contener opciones antiguas que aquí no aceptan valor separado.
+_PIDEN_VALOR = frozenset(o.lstrip("-") for o in _CON_VALOR).union((
+    "b", "M", "m", "P", "s", "stylesheet", "datadir", "servicedb", "versiondb", "script-args-file",
+    "excludefile", "exclude-ports", "port-ratio", "data", "data-string", "spoof-mac", "proxies", "mtu",
+    "script-timeout", "scanflags"))
+_SONDAS = ("-PS", "-PA", "-PU")
 MAX_OBJETIVOS = 64
 ESPERA_CANCELAR = 3.0
 MASCARA_MINIMA = {4: 16, 6: 112}      # como mucho 65 536 direcciones por red: «0.0.0.0/0» es todo Internet
@@ -124,7 +129,7 @@ def validar_objetivos(texto: str) -> Tuple[str, ...]:
 
 def leer_opciones(texto: str) -> List[str]:
     """«-p- -sV --open» → ["-p-", "-sV", "--open"]. ValueError si choca con lo que hace la app.
-    No hay consola de por medio: cada trozo llega a nmap tal cual, sin que «;», «|» o «$()» signifiquen nada."""
+    Solo se aceptan valores separados tras opciones conocidas. Los objetivos se validan aparte."""
     if len(texto) > MAX_OPCIONES:
         raise ValueError(f"Las opciones de nmap no pueden pasar de {MAX_OPCIONES} caracteres.")
     if any(ord(c) < 32 for c in texto):
@@ -133,18 +138,34 @@ def leer_opciones(texto: str) -> List[str]:
         opciones = shlex.split(texto, posix=True)
     except ValueError as e:
         raise ValueError(f"No se entienden las opciones de nmap ({e}): revisa las comillas.") from e
+    validadas: List[str] = []
+    anterior = ""
     for opcion in opciones:
+        if not opcion or opcion == "-":
+            raise ValueError("Hay una opción de nmap vacía o incompleta.")
+        if not opcion.startswith("-"):
+            if anterior in _SONDAS and re.fullmatch(r"[0-9]+(?:[-,][0-9]+)*", opcion):
+                # nmap espera estos puertos unidos a la opción. Separados serían otro objetivo.
+                validadas[-1] += opcion
+                anterior = ""
+                continue
+            if anterior not in _CON_VALOR:
+                raise ValueError(f"Quita «{opcion[:60]}»: los objetivos van en el campo «Objetivo».")
+        elif anterior in _CON_VALOR:
+            raise ValueError(f"A «{anterior}» le falta su valor.")
         problema = _problema_de_opcion(opcion)
         if problema:
             raise ValueError(f"Quita «{opcion[:60]}»: {problema}.")
+        validadas.append(opcion)
+        anterior = opcion
     if opciones and opciones[-1].startswith("-") and "=" not in opciones[-1] \
             and opciones[-1].lstrip("-") in _PIDEN_VALOR:
         raise ValueError(f"A «{opciones[-1][:60]}» le falta su valor (por ejemplo «-p 1-1000»).")
-    return opciones
+    return validadas
 
 
 def _problema_de_opcion(opcion: str) -> str:
-    """Por qué no vale una opción, o "" si vale. Los valores sueltos (p. ej. «1-1000» tras -p) valen."""
+    """Por qué no vale una opción, o "" si vale. Los valores se comprueban en leer_opciones."""
     if not opcion.startswith("-") or opcion == "-":
         return ""
     nombre = opcion.lstrip("-").split("=", 1)[0]
@@ -153,7 +174,7 @@ def _problema_de_opcion(opcion: str) -> str:
     if nombre.startswith("o") and not (len(nombre) >= 2 and any(t.startswith(nombre) or nombre.startswith(t)
                                                                 for t in ("open", "osscan-limit", "osscan-guess"))):
         return _SALIDA
-    if nombre.startswith("i") and not nombre.startswith("ip"):
+    if nombre.startswith("i") and not nombre.startswith("ip") and opcion.split("=", 1)[0] != "--initial-rtt-timeout":
         return _ENTRADA
     if len(nombre) >= 3 and "stats-every".startswith(nombre):
         return "la app ya lo pone para la barra de progreso"
@@ -280,11 +301,11 @@ class Escaneo:
 
     @property
     def en_marcha(self) -> bool:
-        return self._proceso.poll() is None
+        return self._proceso.poll() is None or self._hilo.is_alive()
 
     def cancelar(self) -> None:
         """Pide a nmap que pare; si a los 3 s sigue vivo, lo mata. No bloquea a quien llama."""
-        if not self.en_marcha:
+        if self._proceso.poll() is not None:
             return
         self.cancelado = True
         self._proceso.terminate()

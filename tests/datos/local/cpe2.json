@@ -1,0 +1,5 @@
+{"products":[
+  {"cpe":{"cpeName":"cpe:2.3:a:drupal:drupal:8.4.9:*:*:*:*:*:*:*","titles":[{"lang":"en","title":"Drupal 8.4.9"}]}},
+  {"cpe":{"cpeName":"cpe:2.3:a:openssl:openssl:1.0.1f:*:*:*:*:*:*:*","titles":[{"lang":"en","title":"OpenSSL 1.0.1f"}]}},
+  {"cpe":{"cpeName":"cpe:2.3:a:openssl:openssl:-:*:*:*:*:*:*:*","titles":[]}}
+]}
