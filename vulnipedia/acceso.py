@@ -38,9 +38,9 @@ def ruta_desktop(entorno: Optional[Mapping[str, str]] = None) -> Path:
     return applications / "vulnipedia.desktop"
 
 
-def crear_acceso(plataforma: str = sys.platform, entorno: Optional[Mapping[str, str]] = None) -> Path:
+def crear_acceso(plataforma: Optional[str] = None, entorno: Optional[Mapping[str, str]] = None) -> Path:
     """Escribe el .desktop y devuelve dónde. Lanza OSError fuera de Linux."""
-    if not plataforma.startswith("linux"):
+    if not (plataforma or sys.platform).startswith("linux"):
         raise OSError("El acceso del menú solo se puede crear en Linux.")
     ruta = ruta_desktop(entorno)
     ruta.parent.mkdir(parents=True, exist_ok=True)
