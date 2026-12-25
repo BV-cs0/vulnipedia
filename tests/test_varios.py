@@ -110,6 +110,11 @@ class PruebasAcceso(Temporal):
         self.assertIn("Terminal=false", texto)
         self.assertIn("Path=/", texto)
 
+    def test_ejecutable_empaquetado_sin_modulo(self):
+        texto = contenido_desktop("/opt/vulnipedia/vulnipedia", congelado=True)
+        self.assertIn('Exec="/opt/vulnipedia/vulnipedia"\n', texto)
+        self.assertNotIn("-m vulnipedia", texto)
+
     def test_crear_en_linux(self):
         entorno = {"XDG_DATA_HOME": str(self.carpeta)}
         ruta = crear_acceso("linux", entorno)

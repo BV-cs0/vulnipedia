@@ -27,8 +27,10 @@ def _comillas(texto: str) -> str:
     return '"' + dentro.replace("\\", "\\\\").replace("%", "%%") + '"'
 
 
-def contenido_desktop(python: str = sys.executable) -> str:
-    return PLANTILLA.format(exec=f"{_comillas(python)} -m vulnipedia")
+def contenido_desktop(python: str = sys.executable, congelado: bool = getattr(sys, "frozen", False)) -> str:
+    """Con el ejecutable de una sola pieza (PyInstaller), sys.executable ya es Vulnipedia: sin «-m»."""
+    orden = _comillas(python) if congelado else f"{_comillas(python)} -m vulnipedia"
+    return PLANTILLA.format(exec=orden)
 
 
 def ruta_desktop(entorno: Optional[Mapping[str, str]] = None) -> Path:
