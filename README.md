@@ -39,6 +39,25 @@ Con la versión 8.5.1, CVE-2018-7600 ya no sale, porque se arregló en esa versi
 
 ## Instalar en Linux
 
+### Ejecutable (sin instalar Python)
+
+En la [página de la última versión](https://github.com/BV-cs0/vulnipedia/releases/latest) descarga
+`vulnipedia-0.3.0-linux-x86_64.tar.gz` y su `.sha256`:
+
+```bash
+sha256sum -c vulnipedia-0.3.0-linux-x86_64.tar.gz.sha256
+tar -xzf vulnipedia-0.3.0-linux-x86_64.tar.gz
+./vulnipedia                  # abre la ventana
+./vulnipedia --crear-acceso   # la añade al menú de aplicaciones
+./vulnipedia --help           # órdenes de terminal
+```
+
+Es un solo archivo para x86_64, compilado en Ubuntu 22.04 por GitHub Actions a partir de este repositorio. Funciona
+en Parrot 6, Kali, Debian 12 y Ubuntu 22.04 o posteriores. Para una versión nueva, descarga el archivo nuevo: la app
+avisa cuando hay una, pero no se sustituye sola.
+
+### Con pipx
+
 Necesitas Python 3.9 o superior con tkinter:
 
 ```bash
