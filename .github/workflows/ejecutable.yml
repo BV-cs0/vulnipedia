@@ -38,7 +38,8 @@ jobs:
       - name: Compilar con PyInstaller
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "pyinstaller==6.11.1"
+          # Instalado, para que PyInstaller recoja los datos del paquete (wiki CWE, anchos de letra del PDF).
+          python -m pip install . "pyinstaller==6.11.1"
           pyinstaller --onefile --noconfirm --clean --name vulnipedia --paths . \
             --collect-data vulnipedia --collect-submodules vulnipedia empaquetar/lanzador.py
 
@@ -46,7 +47,11 @@ jobs:
         run: |
           ./dist/vulnipedia --version
           ./dist/vulnipedia --help > /dev/null
-          ./dist/vulnipedia wiki CWE-22 --sin-color > wiki.txt && head -3 wiki.txt
+          ./dist/vulnipedia wiki CWE-22 --sin-color > wiki.txt
+          head -3 wiki.txt
+          grep -q "CWE-22" wiki.txt
+          ./dist/vulnipedia analizar tests/datos/nmap_dos_hosts.xml --sin-conexion -o prueba.pdf || true
+          head -c 5 prueba.pdf | grep -q "%PDF-"
           ./dist/vulnipedia programar > /dev/null
           # La ventana debe abrirse: si sigue abierta a los 10 s, timeout corta con 124.
           set +e
