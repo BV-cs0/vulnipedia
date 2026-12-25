@@ -39,7 +39,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install "pyinstaller==6.11.1"
-          pyinstaller --onefile --noconfirm --clean --name vulnipedia \
+          pyinstaller --onefile --noconfirm --clean --name vulnipedia --paths . \
             --collect-data vulnipedia --collect-submodules vulnipedia empaquetar/lanzador.py
 
       - name: Probar el binario
